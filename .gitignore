@@ -1,0 +1,46 @@
+# ===== Java / Maven =====
+backend/target/
+*.class
+*.jar
+*.war
+!.mvn/wrapper/maven-wrapper.jar
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# ===== 前端 =====
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ===== 运行期产物 =====
+logs/
+*.log
+*.err
+*.out
+run.log
+uploads/
+backend/uploads/
+
+# ===== 本地基础设施（JDK / MySQL / Redis / MinIO 可执行文件与数据）=====
+.tools/
+.cache/
+.m2repo/
+.screenshots/
+data/
+mysql-data/
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+
+# ===== 环境配置（按需保留模板）=====
+backend/src/main/resources/application-local.yml
+.env
+.env.local

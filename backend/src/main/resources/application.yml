@@ -1,0 +1,160 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+  tomcat:
+    max-swallow-size: -1
+
+spring:
+  application:
+    name: mall-admin
+  profiles:
+    active: dev
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 0
+      password:
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 3000ms
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+  jackson:
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+  # ==================== 智能导购 AI Agent（Spring AI + 通义千问）====================
+  ai:
+    dashscope:
+      # 通义千问 API Key，生产环境通过环境变量注入，勿提交真实密钥
+      api-key: ${DASHSCOPE_API_KEY:}
+      chat:
+        options:
+          model: qwen-plus
+          temperature: 0.3
+      embedding:
+        options:
+          model: text-embedding-v3
+          dimensions: 1024
+    # MCP：商城进程内启动 Server（暴露商品/订单标准化工具）
+    # Client 由 McpClientToolsProvider 在首次对话时懒连接，避免启动期自连自身导致上下文启动失败
+    mcp:
+      server:
+        name: mall-mcp-server
+        version: 1.0.0
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+logging:
+  level:
+    com.mall.module: info
+
+# ========================= 业务自定义配置 =========================
+mall:
+  jwt:
+    # JWT 签名密钥（HS256 要求至少 32 字节）
+    secret: mall-admin-jwt-secret-key-2026-distributed-ecommerce-platform
+    # JWT 有效期（分钟），与 Redis Token 的 TTL 保持一致
+    expire-minutes: 120
+    header: Authorization
+    prefix: "Bearer "
+  rsa:
+    # 前端用 public-key 加密密码，后端用 private-key 解密后与 BCrypt 密文比对
+    private-key: MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDaqYkPximlJU5O80BBmkKpyOzX1BX1TY4OdDJ4Cmz32XDUVnvCWo0WKBQIGXaVqJtdPBvcrjVvS66+crWbZIn40KT9UQ+sHnXd5matcChBaiHEJiwQwItrR2n2JKe4LskiNpo3kO0vIsgDDk0yrZ8yewgepjaHgpj7UrCG3WGh46FIw6qC+30+GoqM+iYTMEVAxtpZBzsvIJy/G8A1Zn3f4h4WNLgfsnSLDlpzk+zmek7rRljGC8D3E86jF7Eo6P3Xc2KlUtS14R7DujaXlhdLzF6U675aNjwQuxUMwwby7f8CU2NM88usEpVWjNS/f8Hwo66AhIgOo3/O9Hjn+O8HAgMBAAECggEAFrHV6e81T1Cp6gPRPX3XQWv7OQNoLAeaoOFqg48BdE/7J+659ZgUYKJUQerypeHUDj843RSvsxd10YpyUuiCcXKmTSxmpgSbUyagrYuggfmT+5nCpRJ25fGJi+SOC82/Tm/AXdgK5gOEIt0PIh1nEoQ2eYfizPm/CwawD69WfMjEJvnc89AfajH04ypUUBwiMwjL9eB6nJ91pADdAWlsYcFyeFhogcW0N4YjuBDMUnoiWQEt2R0O2AqAkiYfcXQYE+iYrutTnX33fE9+P5E59isXMC3+4ZBmmqYlcXB4+aNgXvawA1lmSgw6y66LLDhzp+a06aVzbWLJwP3us4p9AQKBgQD/7IwpdAbL4+1Icvaiio1Ig7px6wXVK/KKml3MDMfBxzeysR3TCHofLtkNyhaempsIl9H/wWFjbN/0Hs/yhjrn0nl+EuIq6pPGXB8qMwzyNH5wDb0OmHneQ7X3jsxmwroYA2rsJUwRei2vzByJniL0Iy8ESLrVDTVIX111Cuq6xwKBgQDauifZqm1iAO2JkVlrNFC0DpsWDotHQo5oufzEk5C97wv2p+XcWjRE55k2wA02FgkYSr2hazoi79gmN0A7mledvBZmDt1Ct0unDbGvKoVS4RGpwcZR1XvtYVpR0liwhKUJKArAsbnhqIDUFLz2pXqdxAh37EbCx/1qjckoY+XpwQKBgQDU0f4AntbkCKeSvt9wbW1t5vVNtFaGXeR09EeZ3urirusXcwhNLNh5Q/kF6Y8D16ei7rWYTFTTXH+kP1dH4+3qR/H2MHfZnnbC1mqoKgnTBGo8foBAOfXmKkKRGjPKJJaiT31D4QQv6H1DmqYEnveMNBHuKxkLAM/VXlCWezyVkwKBgQDZBmqyA/OCkY8ft7O0tnT5I6DoEshJjZWF/jz6w7yTaNRDCjb+HBbO48nXVFoHd3fQvaBIwP8vWTHsQVgfi7Yx0UWcQFV0dDDBccoDFzqwkJeZC6b+3ceYMseOdhsAEq06V5vLtMzORgaF6InSZUEztyX779oKPKuLBWI6DF09QQKBgQDivorkcLHuA2KkZjwJ46Hbaf8LrfyR81isq8qCxd8fcYtSx+5wlNqOh9Hr4eQ3UAvr7iIxY987W6K/aAQlp7O1zxRIFnT1K5+D8Z4H+jTTbbMGpKqUTuEo8IfRLvikhPo7aygHOq3di7HI1xeyqE7XIe6aiUuX050GeoKpHnYUCQ==
+    public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2qmJD8YppSVOTvNAQZpCqcjs19QV9U2ODnQyeAps99lw1FZ7wlqNFigUCBl2laibXTwb3K41b0uuvnK1m2SJ+NCk/VEPrB513eZmrXAoQWohxCYsEMCLa0dp9iSnuC7JIjaaN5DtLyLIAw5NMq2fMnsIHqY2h4KY+1Kwht1hoeOhSMOqgvt9PhqKjPomEzBFQMbaWQc7LyCcvxvANWZ93+IeFjS4H7J0iw5ac5Ps5npO60ZYxgvA9xPOoxexKOj913NipVLUteEew7o2l5YXS8xelOu+WjY8ELsVDMMG8u3/AlNjTPPLrBKVVozUv3/B8KOugISIDqN/zvR45/jvBwIDAQAB
+  # Redis 部署模式：standalone 单机 / sentinel 哨兵（生产）
+  redis:
+    mode: standalone
+    sentinel:
+      master: mymaster
+      nodes:
+        - 127.0.0.1:26379
+        - 127.0.0.1:26380
+        - 127.0.0.1:26381
+  cache:
+    local-ttl-seconds: 300
+    redis-ttl-seconds: 1800
+    max-local-size: 2000
+  order:
+    # 超时未支付自动关单时间（分钟），演示环境设置较短便于验证
+    timeout-minutes: 2
+    # 超时关单策略：rocketmq=RocketMQ延迟消息（不可用时自动降级Redis）；redis=Redis过期监听
+    timeout-strategy: rocketmq
+  # RocketMQ：事务消息（下单）+ 延迟消息（超时关单）
+  rocketmq:
+    enabled: true
+    name-server: 127.0.0.1:9876
+    producer-group: mall-admin-producer
+    tx-producer-group: mall-admin-tx-producer
+    tx-topic: mall-order-tx-topic
+    timeout-topic: mall-order-timeout-topic
+    tx-consumer-group: mall-order-tx-consumer
+    timeout-consumer-group: mall-order-timeout-consumer
+  ip:
+    xdb-path: classpath:ip2region/ip2region.xdb
+    taobao-url: http://ip.taobao.com/service/getIpInfo.php
+    timeout-ms: 800
+  storage:
+    type: minio
+    minio:
+      endpoint: http://127.0.0.1:9000
+      access-key: minioadmin
+      secret-key: minioadmin
+      bucket: mall-images
+    local:
+      path: ./uploads
+      base-url: /uploads
+  datasource:
+    master:
+      url: jdbc:mysql://127.0.0.1:3307/mall_admin?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      username: mall
+      password: mall123456
+    ds0:
+      url: jdbc:mysql://127.0.0.1:3307/mall_order_0?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      username: mall
+      password: mall123456
+    ds1:
+      url: jdbc:mysql://127.0.0.1:3307/mall_order_1?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      username: mall
+      password: mall123456
+  # ==================== 智能导购 AI Agent 调优项 ====================
+  ai:
+    enabled: true
+    chat-model: qwen-plus
+    embedding-model: text-embedding-v3
+    embedding-dimensions: 1024
+    # 业务空间专属 DashScope 域名（sk-ws- Key 必须走该域名，否则报 AccessDenied.Unpurchased）
+    # 控制台「业务空间管理 → API Host → DashScope」可查到，仅域名、不带 /api/v1
+    dashscope-base-url: ${MALL_AI_DASHSCOPE_BASE_URL:https://ws-3r4g777nyb2zzjj.cn-beijing.maas.aliyuncs.com}
+    top-k: 6
+    recall-candidates: 12
+    vector-weight: 0.6
+    bm25-weight: 0.4
+    session-ttl-minutes: 30
+    history-max-rounds: 10
+    llm-timeout-ms: 15000
+    embedding-timeout-ms: 8000
+    # Sentinel：对话接口 QPS 上限 + LLM 异常比例熔断阈值
+    chat-qps: 10
+    degrade-exception-ratio: 0.5
+    daily-token-quota: 200000
+    quota-warn-ratio: 0.8
+    fallback-msg: 抱歉，AI 导购暂时开小差了，您可以稍后再问，或直接浏览商品列表~
+    # MCP Client 懒连接地址（本进程 MCP Server 的 SSE 端点）
+    mcp-client-url: http://127.0.0.1:8080/sse
+    pg:
+      url: jdbc:postgresql://127.0.0.1:5432/mall_vector
+      username: postgres
+      password: postgres
+      initialize-schema: true
+      maximum-pool-size: 8

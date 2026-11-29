@@ -1,0 +1,76 @@
+# AI 商城运营管理后台 - 本地基础设施一键启动（可选）
+# 使用前请先安装 Docker Desktop；启动后按 README 手动启动后端和前端即可。
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mall-mysql
+    ports:
+      - "3307:3306"          # 与后端 application.yml 中的 3307 保持一致
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动自动执行初始化脚本（建库、建表、建账号、演示数据）
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: mall-redis
+    ports:
+      - "6379:6379"
+    # Ex：开启 key 过期事件，订单超时自动关单依赖该配置
+    command: ["redis-server", "--appendonly", "yes", "--notify-keyspace-events", "Ex"]
+    volumes:
+      - redis-data:/data
+
+  minio:
+    image: minio/minio:latest
+    container_name: mall-minio
+    ports:
+      - "9000:9000"          # S3 API
+      - "9001:9001"          # 控制台
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+
+  # RocketMQ 5.x：NameServer + Broker（事务消息 / 延迟消息）
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.2
+    container_name: mall-rocketmq-namesrv
+    ports:
+      - "9876:9876"
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+    command: sh mqnamesrv
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.2
+    container_name: mall-rocketmq-broker
+    depends_on:
+      - rocketmq-namesrv
+    ports:
+      - "10911:10911"
+    environment:
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m"
+    # autoCreateTopicEnable=true：首次投递消息时自动创建 Topic，演示无需预建
+    command: sh mqbroker -n rocketmq-namesrv:9876 -c /home/rocketmq/conf/broker.conf
+    volumes:
+      - ./infra/broker.conf:/home/rocketmq/conf/broker.conf:ro
+
+volumes:
+  mysql-data:
+  redis-data:
+  minio-data:
