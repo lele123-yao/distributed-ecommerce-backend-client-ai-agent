@@ -2,7 +2,7 @@
   <div class="home">
     <!-- 轮播 Banner -->
     <section class="hero fade-up">
-      <el-carousel height="320px" :interval="5000" arrow="hover" indicator-position="inside">
+      <el-carousel height="320px" :interval="5000" arrow="hover">
         <el-carousel-item v-for="banner in banners" :key="banner.title">
           <div class="slide" :style="{ background: banner.bg }">
             <span class="slide-glow g1"></span>
@@ -133,7 +133,7 @@
       <section class="goods">
         <div class="goods-head">
           <div class="goods-title">
-            {{ keyword ? `“${keyword}” 的搜索结果` : '为你推荐' }}
+            {{ route.query.keyword ? `“${route.query.keyword}” 的搜索结果` : '为你推荐' }}
             <span class="goods-count">共 {{ total }} 件</span>
           </div>
           <el-input
@@ -390,8 +390,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.hero :deep(.el-carousel__indicators--inside) {
-  left: 40px;
+.hero :deep(.el-carousel__indicators) {
+  left: 56px;
   transform: none;
   bottom: 22px;
 }
