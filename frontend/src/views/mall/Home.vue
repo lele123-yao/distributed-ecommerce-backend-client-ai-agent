@@ -3,7 +3,7 @@
     <!-- 轮播 Banner -->
     <section class="hero fade-up">
       <el-carousel height="320px" :interval="5000" arrow="hover">
-        <el-carousel-item v-for="banner in banners" :key="banner.title">
+        <el-carousel-item v-for="(banner, bIdx) in banners" :key="banner.title">
           <div class="slide" :style="{ background: banner.bg }">
             <span class="slide-glow g1"></span>
             <span class="slide-glow g2"></span>
@@ -20,6 +20,7 @@
               </div>
             </div>
             <div class="slide-visual">
+              <img v-if="slideCover(bIdx)" class="home-slide-img" :src="toLandscape(slideCover(bIdx))" :alt="banner.title" />
               <div class="float-card" v-for="(chip, i) in banner.chips" :key="chip" :class="'fc-' + i">
                 {{ chip }}
               </div>
@@ -64,7 +65,7 @@
           @click="router.push('/mall/seckill')"
         >
           <div class="sk-img">
-            <img v-if="item.productImage" :src="item.productImage" :alt="item.productName" />
+            <img v-if="item.productImage" :src="toLandscape(item.productImage)" :alt="item.productName" />
             <div v-else class="sk-placeholder">{{ (item.productName || '秒杀').slice(0, 2) }}</div>
           </div>
           <div class="sk-name">{{ item.productName }}</div>
@@ -157,7 +158,7 @@
             @click="router.push(`/mall/product/${item.id}`)"
           >
             <div class="goods-img">
-              <img v-if="item.cover" :src="item.cover" :alt="item.name" />
+              <img v-if="item.cover" :src="toLandscape(item.cover)" :alt="item.name" />
               <div v-else class="img-placeholder">{{ item.name.slice(0, 2) }}</div>
               <div class="goods-tags">
                 <span class="tag-soft">自营</span>
@@ -202,6 +203,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { addCart, getMallCategories, getMallProductPage, getMallSeckill } from '@/api'
 import { formatMoney } from '@/utils/format'
+import { toLandscape } from '@/utils/image'
 import { useUserStore } from '@/store/user'
 
 const route = useRoute()
@@ -289,6 +291,16 @@ const countdown = (endTime) => {
   const m = Math.floor((diff % 3600000) / 60000)
   const s = Math.floor((diff % 60000) / 1000)
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+// 轮播右侧展示的横屏商品图：秒杀 + 推荐商品循环取图，无图则不展示
+const slideCover = (index) => {
+  const pool = [
+    ...seckillList.value.map((s) => s.productImage),
+    ...products.value.map((p) => p.cover)
+  ].filter(Boolean)
+  if (!pool.length) return ''
+  return pool[index % pool.length]
 }
 
 const loadCategories = async () => {
@@ -494,38 +506,51 @@ onBeforeUnmount(() => {
 .slide-visual {
   position: relative;
   z-index: 2;
-  width: 280px;
-  height: 220px;
+  width: 380px;
+  height: 252px;
   flex-shrink: 0;
+}
+
+.home-slide-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.38);
 }
 
 .float-card {
   position: absolute;
-  padding: 12px 18px;
+  z-index: 3;
+  padding: 10px 16px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   backdrop-filter: blur(10px);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   animation: floatY 4s ease-in-out infinite;
   white-space: nowrap;
 }
 
 .float-card.fc-0 {
-  top: 18px;
-  right: 10px;
+  top: 20px;
+  right: 16px;
 }
 
 .float-card.fc-1 {
-  top: 96px;
-  left: 0;
+  top: 108px;
+  left: 18px;
   animation-delay: 0.8s;
 }
 
 .float-card.fc-2 {
-  bottom: 6px;
-  right: 40px;
+  bottom: 18px;
+  right: 44px;
   animation-delay: 1.6s;
 }
 
@@ -651,7 +676,8 @@ onBeforeUnmount(() => {
 }
 
 .sk-img {
-  height: 118px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   border-radius: 10px;
   overflow: hidden;
   background: #f7f8fa;
@@ -661,16 +687,20 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
 .sk-placeholder {
+  width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  font-weight: 700;
-  color: #d3b8b0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 1px;
+  background: linear-gradient(135deg, #ffa940, #ff4d4f);
 }
 
 .sk-name {
@@ -911,8 +941,8 @@ onBeforeUnmount(() => {
 
 .goods-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(214px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
   min-height: 200px;
 }
 
@@ -936,7 +966,8 @@ onBeforeUnmount(() => {
 
 .goods-img {
   position: relative;
-  height: 178px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   background: #f7f8fa;
   display: flex;
   align-items: center;
@@ -948,6 +979,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
   transition: transform 0.4s ease;
 }
 
@@ -956,9 +988,16 @@ onBeforeUnmount(() => {
 }
 
 .img-placeholder {
-  font-size: 28px;
-  font-weight: 700;
-  color: #ccd4df;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 1px;
+  background: var(--grad-brand);
 }
 
 .goods-tags {

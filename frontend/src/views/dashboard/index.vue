@@ -1,91 +1,98 @@
 <template>
-  <div class="dashboard" v-loading="loading">
+  <div class="dash-page" v-loading="loading">
+    <!-- 欢迎横幅 -->
     <section class="dash-hero fade-up">
-      <span class="hero-glow"></span>
+      <span class="dash-hero-glow"></span>
+      <span class="dash-hero-glow dash-hero-glow--2"></span>
       <div class="dash-hero-main">
         <div class="dash-hero-tag"><el-icon><DataLine /></el-icon> 数据看板</div>
         <h2>运营数据总览</h2>
         <p>实时掌握商品、会员、订单与营销活动核心指标</p>
       </div>
       <div class="dash-hero-side">
-        <span class="sync-tip"><i class="dot-live"></i>数据实时同步</span>
-        <el-button :icon="Refresh" circle class="refresh-btn" @click="loadData" />
+        <div class="dash-hero-media">
+          <el-image v-if="heroCover" :src="heroCover" fit="cover" class="dash-hero-img" />
+          <template v-else>
+            <el-icon :size="40" class="dash-hero-fb-icon"><Goods /></el-icon>
+            <span class="dash-hero-media-name">{{ heroProductName }}</span>
+          </template>
+        </div>
+        <span class="dash-sync"><i class="dash-live"></i>数据实时同步</span>
+        <div class="dash-hero-actions">
+          <el-button class="dash-btn-ghost" :icon="Download" @click="handleExport">导出报表</el-button>
+          <el-button class="dash-btn-primary" :icon="List" @click="$router.push('/order')">进入订单</el-button>
+          <el-button :icon="Refresh" circle class="dash-refresh" @click="loadData" />
+        </div>
       </div>
     </section>
 
-    <el-row :gutter="16" class="stat-row fade-up fade-up-1">
+    <!-- 指标卡 -->
+    <el-row :gutter="16" class="dash-stat-row fade-up fade-up-1">
       <el-col v-for="card in statCards" :key="card.key" :xs="12" :sm="12" :md="6">
-        <div class="stat-card">
-          <div class="stat-icon" :style="{ background: card.bg, color: card.color }">
-            <el-icon :size="20"><component :is="card.icon" /></el-icon>
+        <div class="dash-stat-card">
+          <div class="dash-stat-icon" :style="{ background: card.grad }">
+            <el-icon :size="22"><component :is="card.icon" /></el-icon>
           </div>
-          <div class="stat-body">
-            <div class="stat-label">{{ card.label }}</div>
-            <div class="stat-value">
-              {{ card.prefix }}{{ card.value }}
-              <span v-if="card.suffix" class="stat-suffix">{{ card.suffix }}</span>
+          <div class="dash-stat-body">
+            <div class="dash-stat-label">{{ card.label }}</div>
+            <div class="dash-stat-value">
+              <span v-if="card.prefix" class="dash-stat-prefix">{{ card.prefix }}</span>{{ card.value }}
+              <span v-if="card.suffix" class="dash-stat-suffix">{{ card.suffix }}</span>
             </div>
-            <div class="stat-extra">{{ card.extra }}</div>
+            <div class="dash-stat-extra">{{ card.extra }}</div>
           </div>
         </div>
       </el-col>
     </el-row>
 
-    <el-row :gutter="16" class="chart-row fade-up fade-up-2">
-      <el-col :xs="24" :md="16">
-        <div class="mall-card chart-card">
-          <div class="card-head">
-            <span class="card-title">近 7 天订单趋势</span>
-            <div class="legend">
-              <span class="dot dot-blue"></span>订单数
-              <span class="dot dot-green"></span>成交额
-            </div>
+    <!-- 快捷操作入口 -->
+    <div class="mall-card dash-quick fade-up fade-up-2">
+      <div class="dash-card-head">
+        <span class="dash-card-title">快捷操作</span>
+        <span class="dash-card-sub">常用运营入口，一键直达</span>
+      </div>
+      <div class="dash-quick-grid">
+        <div
+          v-for="item in quickActions"
+          :key="item.path"
+          class="dash-quick-item"
+          @click="$router.push(item.path)"
+        >
+          <span class="dash-quick-icon" :style="{ background: item.bg, color: item.color }">
+            <el-icon :size="20"><component :is="item.icon" /></el-icon>
+          </span>
+          <div class="dash-quick-info">
+            <div class="dash-quick-label">{{ item.label }}</div>
+            <div class="dash-quick-desc">{{ item.desc }}</div>
           </div>
-          <div ref="trendRef" class="chart"></div>
+          <el-icon class="dash-quick-arrow"><ArrowRight /></el-icon>
         </div>
-      </el-col>
-      <el-col :xs="24" :md="8">
-        <div class="mall-card chart-card">
-          <div class="card-head">
-            <span class="card-title">订单状态分布</span>
-          </div>
-          <div ref="pieRef" class="chart"></div>
-        </div>
-      </el-col>
-    </el-row>
+      </div>
+    </div>
 
+    <!-- 主内容：左侧图表与订单，右侧状态与待办 -->
     <el-row :gutter="16" class="fade-up fade-up-3">
-      <el-col :xs="24" :md="10">
-        <div class="mall-card">
-          <div class="card-head">
-            <span class="card-title">热销商品 TOP5</span>
-            <span class="card-sub">按已支付订单销量统计</span>
-          </div>
-          <div v-if="topProducts.length === 0" class="empty-tip">暂无成交数据</div>
-          <div v-else class="top-list">
-            <div v-for="(item, index) in topProducts" :key="item.productName" class="top-item">
-              <div class="rank" :class="'rank-' + (index + 1)">{{ index + 1 }}</div>
-              <div class="top-info">
-                <div class="top-name">{{ item.productName }}</div>
-                <div class="top-bar">
-                  <div class="top-bar-inner" :style="{ width: barWidth(item.quantity) }"></div>
-                </div>
-              </div>
-              <div class="top-value">
-                <div>{{ item.quantity }} 件</div>
-                <div class="top-amount">¥{{ formatMoney(item.amount) }}</div>
-              </div>
+      <el-col :xs="24" :lg="16">
+        <div class="mall-card dash-chart-card">
+          <div class="dash-card-head">
+            <span class="dash-card-title">近 7 天订单趋势</span>
+            <div class="dash-legend">
+              <span class="dash-dot dash-dot--blue"></span>订单数
+              <span class="dash-dot dash-dot--green"></span>成交额
             </div>
           </div>
+          <div ref="trendRef" class="dash-chart"></div>
         </div>
-      </el-col>
-      <el-col :xs="24" :md="14">
-        <div class="mall-card">
-          <div class="card-head">
-            <span class="card-title">最新订单</span>
+
+        <div class="mall-card dash-table-card">
+          <div class="dash-card-head">
+            <span class="dash-card-title">最新订单</span>
             <el-button link type="primary" @click="$router.push('/order')">查看全部</el-button>
           </div>
-          <el-table :data="recentOrders" size="small" :show-header="true">
+          <el-table :data="recentOrders" size="small">
+            <template #empty>
+              <el-empty description="暂无最新订单" :image-size="70" />
+            </template>
             <el-table-column prop="orderNo" label="订单号" min-width="150" show-overflow-tooltip />
             <el-table-column prop="memberNickname" label="会员" width="90" />
             <el-table-column prop="productName" label="商品" min-width="150" show-overflow-tooltip />
@@ -104,6 +111,54 @@
           </el-table>
         </div>
       </el-col>
+
+      <el-col :xs="24" :lg="8">
+        <div class="mall-card dash-chart-card">
+          <div class="dash-card-head">
+            <span class="dash-card-title">订单状态分布</span>
+          </div>
+          <div ref="pieRef" class="dash-chart dash-chart--pie"></div>
+        </div>
+
+        <div class="mall-card dash-side-card">
+          <div class="dash-card-head">
+            <span class="dash-card-title">系统状态</span>
+            <span class="dash-card-sub">全部正常</span>
+          </div>
+          <div class="dash-status-list">
+            <div v-for="item in systemStatus" :key="item.name" class="dash-status-item">
+              <span class="dash-status-dot"></span>
+              <div class="dash-status-info">
+                <div class="dash-status-name">{{ item.name }}</div>
+                <div class="dash-status-desc">{{ item.desc }}</div>
+              </div>
+              <span class="dash-status-value">{{ item.value }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mall-card dash-side-card">
+          <div class="dash-card-head">
+            <span class="dash-card-title">待办事项</span>
+            <span class="tag-soft gold">今日</span>
+          </div>
+          <div class="dash-todo-list">
+            <div
+              v-for="item in todoList"
+              :key="item.label"
+              class="dash-todo-item"
+              @click="$router.push(item.path)"
+            >
+              <div class="dash-todo-main">
+                <div class="dash-todo-label">{{ item.label }}</div>
+                <div class="dash-todo-desc">{{ item.desc }}</div>
+              </div>
+              <span class="dash-todo-count">{{ item.count }}</span>
+              <el-icon class="dash-todo-arrow"><ArrowRight /></el-icon>
+            </div>
+          </div>
+        </div>
+      </el-col>
     </el-row>
   </div>
 </template>
@@ -111,9 +166,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
-import { Refresh } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { ArrowRight, DataLine, Download, List, Refresh } from '@element-plus/icons-vue'
 import { getDashboardAll } from '@/api'
 import { formatMoney, ORDER_STATUS } from '@/utils/format'
+import { toLandscape } from '@/utils/image'
 
 const loading = ref(false)
 const overview = ref({})
@@ -122,11 +179,27 @@ const statusDistribution = ref([])
 const topProducts = ref([])
 const recentOrders = ref([])
 
+// 欢迎横幅装饰图：取一条商品 cover（优先最新订单商品图），转 16:9 横图；取不到则用渐变占位
+const heroCover = computed(() => {
+  const candidates = [...recentOrders.value, ...topProducts.value]
+  for (const item of candidates) {
+    const url = item?.productImage || item?.cover || item?.productCover || item?.image
+    if (url) return toLandscape(url)
+  }
+  return ''
+})
+
+const heroProductName = computed(() => {
+  const p = recentOrders.value[0] || topProducts.value[0]
+  return p?.productName || '热销好物'
+})
+
 const trendRef = ref()
 const pieRef = ref()
 let trendChart = null
 let pieChart = null
 
+// 四张核心指标卡（渐变图标）
 const statCards = computed(() => [
   {
     key: 'product',
@@ -134,8 +207,7 @@ const statCards = computed(() => [
     value: overview.value.productCount ?? 0,
     suffix: '件',
     icon: 'Goods',
-    color: '#2f6feb',
-    bg: 'rgba(47,111,235,0.1)',
+    grad: 'linear-gradient(135deg, #4b84f5 0%, #7a5cff 100%)',
     extra: `在售活动 ${overview.value.seckillCount ?? 0} 场`
   },
   {
@@ -144,8 +216,7 @@ const statCards = computed(() => [
     value: overview.value.memberCount ?? 0,
     suffix: '人',
     icon: 'User',
-    color: '#7a5cff',
-    bg: 'rgba(122,92,255,0.1)',
+    grad: 'linear-gradient(135deg, #9b6bff 0%, #e05cff 100%)',
     extra: `可领优惠券 ${overview.value.couponCount ?? 0} 张`
   },
   {
@@ -154,8 +225,7 @@ const statCards = computed(() => [
     value: overview.value.orderCount ?? 0,
     suffix: '单',
     icon: 'List',
-    color: '#13a8a8',
-    bg: 'rgba(19,168,168,0.1)',
+    grad: 'linear-gradient(135deg, #13a8a8 0%, #48d6b0 100%)',
     extra: `今日新增 ${overview.value.todayOrderCount ?? 0} 单`
   },
   {
@@ -164,17 +234,43 @@ const statCards = computed(() => [
     value: formatMoney(overview.value.paidAmount),
     prefix: '¥',
     icon: 'Money',
-    color: '#f5811f',
-    bg: 'rgba(245,129,31,0.1)',
+    grad: 'linear-gradient(135deg, #ffb347 0%, #ff7a45 100%)',
     extra: `今日成交 ¥${formatMoney(overview.value.todayAmount)}`
   }
 ])
 
-const maxQuantity = computed(() =>
-  Math.max(...topProducts.value.map((t) => t.quantity), 1)
-)
+// 快捷操作入口（静态演示）
+const quickActions = [
+  { label: '新增商品', desc: '发布在售商品', icon: 'Plus', color: '#2f6feb', bg: '#eaf1fd', path: '/product' },
+  { label: '订单发货', desc: '处理待发货订单', icon: 'Van', color: '#13a8a8', bg: '#e4f7f4', path: '/order' },
+  { label: '新增会员', desc: '维护会员资料', icon: 'User', color: '#7a5cff', bg: '#f0ecff', path: '/member' },
+  { label: '优惠券', desc: '配置营销券', icon: 'Ticket', color: '#f5811f', bg: '#fff3e6', path: '/coupon' },
+  { label: '秒杀活动', desc: '创建限时秒杀', icon: 'AlarmClock', color: '#ff4d4f', bg: '#fff1f0', path: '/seckill' },
+  { label: '分类品牌', desc: '维护类目体系', icon: 'Grid', color: '#389e0d', bg: '#f0fbf2', path: '/category' }
+]
 
-const barWidth = (qty) => `${Math.round((qty / maxQuantity.value) * 100)}%`
+// 系统状态（静态演示）
+const systemStatus = [
+  { name: 'MySQL 主从', desc: '2 库 8 表 · 分片正常', value: '99.98%' },
+  { name: 'Redis 缓存', desc: '库存 / 购物车', value: '4.2ms' },
+  { name: 'RocketMQ', desc: '事务消息投递', value: '正常' },
+  { name: 'MinIO 存储', desc: '图片资源服务', value: '正常' }
+]
+
+// 待办事项：优先复用接口返回的统计值
+const distCount = (status) =>
+  Number(statusDistribution.value.find((s) => Number(s.status) === status)?.count || 0)
+
+const todoList = computed(() => [
+  { label: '待支付订单', desc: '关注支付转化', count: distCount(0), path: '/order' },
+  { label: '待发货订单', desc: '已支付等待发货', count: distCount(1), path: '/order' },
+  { label: '在库商品', desc: '持续维护商品信息', count: overview.value.productCount ?? 0, path: '/product' },
+  { label: '会员总数', desc: '会员运营与召回', count: overview.value.memberCount ?? 0, path: '/member' }
+])
+
+const handleExport = () => {
+  ElMessage.info('演示功能')
+}
 
 const loadData = async () => {
   loading.value = true
@@ -297,13 +393,18 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.dash-page {
+  padding-bottom: 8px;
+}
+
+/* ============ 欢迎横幅 ============ */
 .dash-hero {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 24px 30px;
+  padding: 26px 30px;
   border-radius: var(--radius-lg);
   background: var(--grad-primary);
   color: #fff;
@@ -312,7 +413,7 @@ onBeforeUnmount(() => {
   margin-bottom: 18px;
 }
 
-.hero-glow {
+.dash-hero-glow {
   position: absolute;
   width: 300px;
   height: 300px;
@@ -322,6 +423,15 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.28);
   filter: blur(60px);
   pointer-events: none;
+}
+
+.dash-hero-glow--2 {
+  width: 220px;
+  height: 220px;
+  left: -90px;
+  top: auto;
+  bottom: -150px;
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .dash-hero-main {
@@ -344,8 +454,9 @@ onBeforeUnmount(() => {
 
 .dash-hero-main h2 {
   margin: 0 0 6px;
-  font-size: 24px;
+  font-size: 25px;
   font-weight: 800;
+  letter-spacing: 0.4px;
 }
 
 .dash-hero-main p {
@@ -358,11 +469,12 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 2;
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
 }
 
-.sync-tip {
+.dash-sync {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -370,11 +482,11 @@ onBeforeUnmount(() => {
   color: rgba(255, 255, 255, 0.9);
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 999px;
 }
 
-.dot-live {
+.dash-live {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -382,39 +494,63 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.28);
 }
 
-.refresh-btn {
-  background: rgba(255, 255, 255, 0.18);
+.dash-hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dash-hero-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.dash-btn-ghost,
+.dash-refresh {
+  background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.32);
   color: #fff;
 }
 
-.refresh-btn:hover {
+.dash-btn-ghost:hover,
+.dash-refresh:hover {
   background: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.42);
   color: #fff;
 }
 
-.stat-row {
-  margin-bottom: 4px;
+.dash-btn-primary {
+  background: #fff;
+  border-color: #fff;
+  color: var(--mall-primary);
+  font-weight: 600;
 }
 
-.stat-card {
-  background: #fff;
-  border-radius: var(--radius);
-  padding: 20px;
+.dash-btn-primary:hover {
+  background: #f2f6ff;
+  border-color: #f2f6ff;
+  color: var(--mall-primary);
+}
+
+/* ============ 指标卡 ============ */
+.dash-stat-card {
   display: flex;
   gap: 14px;
-  border: 1px solid #eef1f6;
-  box-shadow: var(--shadow-sm);
+  padding: 20px;
   margin-bottom: 16px;
+  background: var(--mall-card);
+  border: 1px solid rgba(232, 236, 243, 0.9);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
 
-.stat-card:hover {
+.dash-stat-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 14px 30px rgba(30, 50, 90, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
-.stat-icon {
+.dash-stat-icon {
   width: 50px;
   height: 50px;
   border-radius: 14px;
@@ -422,174 +558,353 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0)) !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(47, 111, 235, 0.22);
 }
 
-.stat-label {
+.dash-stat-body {
+  min-width: 0;
+}
+
+.dash-stat-label {
   font-size: 13px;
-  color: #8a94a6;
+  color: var(--mall-sub-text);
 }
 
-.stat-value {
+.dash-stat-value {
   font-size: 25px;
   font-weight: 800;
-  color: #1f2d3d;
+  color: var(--mall-text-strong);
   margin: 5px 0;
   line-height: 1.2;
 }
 
-.stat-suffix {
+.dash-stat-prefix {
+  font-size: 16px;
+  margin-right: 1px;
+}
+
+.dash-stat-suffix {
   font-size: 12px;
   font-weight: 400;
-  color: #9aa5b4;
+  color: var(--mall-muted);
   margin-left: 3px;
 }
 
-.stat-extra {
+.dash-stat-extra {
   font-size: 12px;
-  color: #9aa5b4;
+  color: var(--mall-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.chart-row {
-  margin-bottom: 2px;
-}
-
-.chart-card {
+/* ============ 快捷操作 ============ */
+.dash-quick {
   margin-bottom: 16px;
 }
 
-.card-head {
+.dash-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
-.card-title {
+.dash-card-title {
   font-size: 15px;
   font-weight: 600;
-  color: #24314a;
+  color: var(--mall-text);
 }
 
-.card-sub {
+.dash-card-sub {
   font-size: 12px;
-  color: #9aa5b4;
+  color: var(--mall-muted);
 }
 
-.legend {
+.dash-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dash-quick-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--mall-border);
+  border-radius: var(--radius-sm);
+  background: #fafbfe;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.dash-quick-item:hover {
+  transform: translateY(-2px);
+  border-color: #cfe0fb;
+  box-shadow: var(--shadow);
+}
+
+.dash-quick-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dash-quick-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-quick-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mall-text);
+  margin-bottom: 3px;
+}
+
+.dash-quick-desc {
   font-size: 12px;
-  color: #8a94a6;
+  color: var(--mall-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-quick-arrow {
+  color: #c3ccd9;
+  flex-shrink: 0;
+}
+
+.dash-quick-item:hover .dash-quick-arrow {
+  color: var(--mall-primary);
+}
+
+/* ============ 图表与订单 ============ */
+.dash-chart-card,
+.dash-table-card,
+.dash-side-card {
+  margin-bottom: 16px;
+}
+
+.dash-legend {
   display: flex;
   align-items: center;
   gap: 6px;
+  font-size: 12px;
+  color: var(--mall-sub-text);
 }
 
-.dot {
+.dash-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   display: inline-block;
 }
 
-.dot-blue {
+.dash-dot--blue {
   background: #2f6feb;
 }
 
-.dot-green {
+.dash-dot--green {
   background: #13a8a8;
   margin-left: 8px;
 }
 
-.chart {
+.dash-chart {
   width: 100%;
-  height: 290px;
+  height: 280px;
 }
 
-.top-list {
+.dash-chart--pie {
+  height: 230px;
+}
+
+.dash-side-card {
+  padding: 18px 20px;
+}
+
+.dash-side-card .dash-card-head {
+  margin-bottom: 10px;
+}
+
+/* ============ 系统状态 ============ */
+.dash-status-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 6px 2px 10px;
 }
 
-.top-item {
+.dash-status-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--mall-border);
 }
 
-.rank {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: #eef2f9;
-  color: #7b8794;
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.dash-status-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
-.rank-1 {
-  background: #ffe9d6;
-  color: #f5811f;
+.dash-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #52c41a;
+  box-shadow: 0 0 0 3px rgba(82, 196, 26, 0.14);
+  flex-shrink: 0;
 }
 
-.rank-2 {
-  background: #e3ecff;
-  color: #2f6feb;
-}
-
-.rank-3 {
-  background: #e2f6f4;
-  color: #13a8a8;
-}
-
-.top-info {
+.dash-status-info {
   flex: 1;
   min-width: 0;
 }
 
-.top-name {
+.dash-status-name {
   font-size: 13px;
-  color: #33415c;
+  color: var(--mall-text);
+  font-weight: 500;
+}
+
+.dash-status-desc {
+  font-size: 11px;
+  color: var(--mall-muted);
+  margin-top: 2px;
+}
+
+.dash-status-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: #389e0d;
+}
+
+/* ============ 待办 ============ */
+.dash-todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-todo-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #fafbfe;
+  border: 1px solid var(--mall-border);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.dash-todo-item:hover {
+  background: #f2f6ff;
+  border-color: #cfe0fb;
+}
+
+.dash-todo-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-todo-label {
+  font-size: 13px;
+  color: var(--mall-text);
+  font-weight: 500;
+}
+
+.dash-todo-desc {
+  font-size: 11px;
+  color: var(--mall-muted);
+  margin-top: 2px;
+}
+
+.dash-todo-count {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--mall-primary);
+}
+
+.dash-todo-arrow {
+  color: #c3ccd9;
+  flex-shrink: 0;
+}
+
+/* ============ 欢迎横幅装饰图 ============ */
+.dash-hero-media {
+  width: 300px;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--grad-brand-deep);
+  box-shadow: 0 12px 28px rgba(16, 25, 43, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: #fff;
+}
+
+.dash-hero-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dash-hero-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.35) 100%);
+  pointer-events: none;
+}
+
+.dash-hero-fb-icon {
+  opacity: 0.92;
+}
+
+.dash-hero-media-name {
+  font-size: 13px;
+  font-weight: 600;
+  max-width: 80%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 6px;
 }
 
-.top-bar {
-  height: 6px;
-  border-radius: 6px;
-  background: #f0f3f9;
-  overflow: hidden;
+/* ============ 响应式 ============ */
+@media (max-width: 992px) {
+  .dash-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dash-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dash-hero-side {
+    align-items: flex-start;
+  }
+
+  .dash-hero-media {
+    display: none;
+  }
 }
 
-.top-bar-inner {
-  height: 100%;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #4b84f5, #7a5cff);
-}
-
-.top-value {
-  text-align: right;
-  font-size: 12px;
-  color: #7b8794;
-}
-
-.top-amount {
-  color: #f5811f;
-  font-weight: 600;
-  margin-top: 3px;
-}
-
-.empty-tip {
-  color: #9aa5b4;
-  font-size: 13px;
-  padding: 40px 0;
-  text-align: center;
+@media (max-width: 640px) {
+  .dash-quick-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

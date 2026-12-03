@@ -1,6 +1,6 @@
 <template>
   <div class="coupon-page">
-    <!-- 领券横幅 -->
+    <!-- 领券战绩横幅 -->
     <section class="coupon-hero fade-up">
       <span class="hero-glow"></span>
       <div class="hero-main">
@@ -14,15 +14,27 @@
           </div>
           <div class="hero-divider"></div>
           <div class="hero-stat">
-            <b>{{ myCoupons.length }}</b>
-            <span>张我的券</span>
+            <b>{{ totalReceived }}</b>
+            <span>张已被领取</span>
+          </div>
+          <div class="hero-divider"></div>
+          <div class="hero-stat">
+            <b>¥{{ formatMoney(maxSave) }}</b>
+            <span>最高可省</span>
           </div>
         </div>
       </div>
-      <div class="hero-visual">
-        <div class="mock-ticket t1"><span>¥10</span><small>满 99 可用</small></div>
-        <div class="mock-ticket t2"><span>8.5折</span><small>会员专享</small></div>
-        <div class="mock-ticket t3"><span>¥30</span><small>满 299 可用</small></div>
+      <div class="hero-side">
+        <div class="hero-side-card">
+          <div class="hero-side-title">
+            <el-icon><Present /></el-icon> 我的券包
+          </div>
+          <div class="hero-side-num">{{ myCoupons.length }} <small>张</small></div>
+          <div class="hero-side-desc">未使用 {{ unusedCount }} 张 · 过期前记得用</div>
+          <el-button round size="small" class="hero-side-btn" @click="switchTab('mine')">
+            查看我的券
+          </el-button>
+        </div>
       </div>
     </section>
 
@@ -32,12 +44,30 @@
         <el-radio-button label="available">可领取</el-radio-button>
         <el-radio-button label="mine">我的券</el-radio-button>
       </el-radio-group>
+
+      <div v-if="tab === 'available'" class="type-filter">
+        <span :class="{ active: typeFilter === 'all' }" @click="typeFilter = 'all'">
+          全部 <b>{{ coupons.length }}</b>
+        </span>
+        <span :class="{ active: typeFilter === 'reduce' }" @click="typeFilter = 'reduce'">
+          满减 <b>{{ reduceCount }}</b>
+        </span>
+        <span :class="{ active: typeFilter === 'discount' }" @click="typeFilter = 'discount'">
+          折扣 <b>{{ discountCount }}</b>
+        </span>
+      </div>
+
       <div v-if="tab === 'mine'" class="status-filter">
         <span :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">全部</span>
         <span :class="{ active: statusFilter === 'unused' }" @click="statusFilter = 'unused'">未使用</span>
         <span :class="{ active: statusFilter === 'used' }" @click="statusFilter = 'used'">已使用</span>
         <span :class="{ active: statusFilter === 'expired' }" @click="statusFilter = 'expired'">已过期</span>
       </div>
+
+      <span class="toolbar-tip">
+        <el-icon><InfoFilled /></el-icon>
+        {{ tab === 'available' ? '优惠券数量有限，先到先得' : '按状态筛选你已领取的优惠券' }}
+      </span>
     </div>
 
     <el-alert
@@ -53,9 +83,15 @@
 
     <div v-loading="loading">
       <template v-if="tab === 'available'">
-        <div v-if="coupons.length" class="coupon-grid">
-          <div v-for="coupon in coupons" :key="coupon.id" class="coupon-card fade-up">
+        <div v-if="filteredCoupons.length" class="coupon-grid">
+          <div
+            v-for="coupon in filteredCoupons"
+            :key="coupon.id"
+            class="coupon-card fade-up"
+            :class="{ soldout: remaining(coupon) <= 0, member: coupon.targetType === 1 }"
+          >
             <div class="coupon-left">
+              <div class="coupon-type">{{ coupon.type === 2 ? '折扣券' : '满减券' }}</div>
               <div class="amount">
                 <template v-if="coupon.type === 2">
                   {{ discountText(coupon) }}<span class="unit">折</span>
@@ -77,24 +113,34 @@
                 <el-tag :type="coupon.targetType === 1 ? 'danger' : 'success'" size="small" effect="plain">
                   {{ coupon.targetType === 1 ? '会员专享' : '全员可领' }}
                 </el-tag>
-                <span class="remain">剩余 {{ Math.max((coupon.total || 0) - (coupon.received || 0), 0) }} 张</span>
+                <span class="remain">剩余 {{ remaining(coupon) }} 张</span>
+              </div>
+              <div v-if="coupon.total" class="receive-progress">
+                <div class="receive-progress-bar">
+                  <span :style="{ width: receivePercent(coupon) + '%' }"></span>
+                </div>
+                <span class="receive-progress-text">已领 {{ receivePercent(coupon) }}%</span>
               </div>
               <el-button
                 type="danger"
                 round
                 size="small"
                 class="receive-btn"
-                :disabled="!userStore.isMember"
+                :disabled="!userStore.isMember || remaining(coupon) <= 0"
                 @click="handleReceive(coupon)"
               >
-                立即领取
+                {{ remaining(coupon) > 0 ? '立即领取' : '已抢完' }}
               </el-button>
             </div>
           </div>
         </div>
         <div v-else class="empty-wrap mall-card">
-          <el-empty description="暂时没有可领取的优惠券，下次整点再来看看吧" :image-size="120">
-            <el-button type="primary" round @click="router.push('/mall/home')">去逛逛</el-button>
+          <el-empty
+            :description="coupons.length ? '该类型暂无可用优惠券，换个类型看看吧' : '暂时没有可领取的优惠券，下次整点再来看看吧'"
+            :image-size="120"
+          >
+            <el-button v-if="coupons.length" type="primary" round @click="typeFilter = 'all'">查看全部券</el-button>
+            <el-button v-else type="primary" round @click="router.push('/mall/home')">去逛逛</el-button>
           </el-empty>
         </div>
       </template>
@@ -108,6 +154,7 @@
             :class="{ disabled: item.status !== 0, used: item.status === 1, expired: item.status === 2 }"
           >
             <div class="coupon-left">
+              <div class="coupon-type">{{ item.status === 0 ? '可使用' : '已失效' }}</div>
               <div class="amount">
                 <span class="unit">¥</span>{{ formatMoney(item.amount) }}
               </div>
@@ -126,14 +173,52 @@
                   去使用
                 </el-button>
               </div>
+              <div v-if="item.status === 0" class="coupon-hint">下单时满足门槛自动可用</div>
             </div>
           </div>
         </div>
         <div v-else class="empty-wrap mall-card">
-          <el-empty description="这里还没有符合筛选的优惠券" :image-size="120" />
+          <el-empty description="这里还没有符合筛选的优惠券" :image-size="120">
+            <el-button type="primary" round @click="switchTab('available')">去领券</el-button>
+          </el-empty>
         </div>
       </template>
     </div>
+
+    <!-- 使用说明 -->
+    <section class="coupon-guide fade-up fade-up-2">
+      <div class="section-head">
+        <h3 class="section-title">使用说明 <span class="section-sub">三步用券，下单更省</span></h3>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-step">
+          <span class="guide-index">01</span>
+          <div>
+            <div class="guide-title">领取优惠券</div>
+            <div class="guide-desc">登录会员后点击「立即领取」，优惠券自动存入券包。</div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <span class="guide-index">02</span>
+          <div>
+            <div class="guide-title">下单自动匹配</div>
+            <div class="guide-desc">结算页会根据订单金额自动匹配可用优惠券，也可手动切换。</div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <span class="guide-index">03</span>
+          <div>
+            <div class="guide-title">注意有效期</div>
+            <div class="guide-desc">优惠券需在有效期内使用，过期后不可恢复，请及时下单。</div>
+          </div>
+        </div>
+      </div>
+      <ul class="guide-rules">
+        <li>每张优惠券每人限领 1 张，数量有限，领完即止。</li>
+        <li>会员专享券仅对指定会员等级可见，领取前请确认账号状态。</li>
+        <li>优惠券不可叠加使用，具体以结算页展示为准。</li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -153,6 +238,7 @@ const coupons = ref([])
 const myCoupons = ref([])
 const loading = ref(false)
 const statusFilter = ref('all')
+const typeFilter = ref('all')
 
 const filteredMyCoupons = computed(() => {
   if (statusFilter.value === 'unused') return myCoupons.value.filter((c) => c.status === 0)
@@ -160,6 +246,35 @@ const filteredMyCoupons = computed(() => {
   if (statusFilter.value === 'expired') return myCoupons.value.filter((c) => c.status === 2)
   return myCoupons.value
 })
+
+const filteredCoupons = computed(() => {
+  if (typeFilter.value === 'discount') return coupons.value.filter((c) => c.type === 2)
+  if (typeFilter.value === 'reduce') return coupons.value.filter((c) => c.type !== 2)
+  return coupons.value
+})
+
+const reduceCount = computed(() => coupons.value.filter((c) => c.type !== 2).length)
+const discountCount = computed(() => coupons.value.filter((c) => c.type === 2).length)
+const totalReceived = computed(() =>
+  coupons.value.reduce((sum, c) => sum + Number(c.received || 0), 0)
+)
+const unusedCount = computed(() => myCoupons.value.filter((c) => c.status === 0).length)
+const maxSave = computed(() => {
+  const amounts = coupons.value.map((c) =>
+    c.type === 2
+      ? Number(c.threshold || 0) * (1 - Number(c.discount || 1))
+      : Number(c.amount || 0)
+  )
+  return amounts.length ? Math.max(...amounts) : 0
+})
+
+const remaining = (coupon) => Math.max((coupon.total || 0) - (coupon.received || 0), 0)
+
+const receivePercent = (coupon) => {
+  const total = Number(coupon.total || 0)
+  if (!total) return 0
+  return Math.min(Math.round((Number(coupon.received || 0) / total) * 100), 100)
+}
 
 const discountText = (coupon) => (Number(coupon.discount || 1) * 10).toFixed(1)
 
@@ -187,6 +302,11 @@ const loadAll = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const switchTab = (value) => {
+  tab.value = value
+  loadAll()
 }
 
 const goLogin = () => {
@@ -297,53 +417,54 @@ onMounted(loadAll)
   background: rgba(255, 255, 255, 0.26);
 }
 
-.hero-visual {
+.hero-side {
   position: relative;
   z-index: 2;
-  width: 230px;
-  height: 150px;
   flex-shrink: 0;
 }
 
-.mock-ticket {
-  position: absolute;
-  width: 132px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px dashed rgba(255, 255, 255, 0.4);
-  backdrop-filter: blur(8px);
+.hero-side-card {
+  width: 220px;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+}
+
+.hero-side-title {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  animation: floatY 4.5s ease-in-out infinite;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
 }
 
-.mock-ticket span {
-  font-size: 18px;
+.hero-side-num {
+  font-size: 32px;
   font-weight: 800;
+  line-height: 1;
 }
 
-.mock-ticket small {
-  font-size: 10px;
+.hero-side-num small {
+  font-size: 13px;
+  font-weight: 500;
   color: rgba(255, 255, 255, 0.72);
 }
 
-.mock-ticket.t1 {
-  top: 2px;
-  right: 0;
+.hero-side-desc {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  margin: 8px 0 12px;
 }
 
-.mock-ticket.t2 {
-  top: 70px;
-  left: 0;
-  animation-delay: 0.9s;
-}
-
-.mock-ticket.t3 {
-  bottom: -8px;
-  right: 34px;
-  animation-delay: 1.7s;
+.hero-side-btn {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
+  color: #d9363e;
+  font-weight: 600;
 }
 
 /* ============ 筛选工具栏 ============ */
@@ -379,6 +500,7 @@ onMounted(loadAll)
   box-shadow: 0 6px 16px rgba(255, 77, 79, 0.22);
 }
 
+.type-filter,
 .status-filter {
   display: flex;
   align-items: center;
@@ -389,6 +511,7 @@ onMounted(loadAll)
   border-radius: 10px;
 }
 
+.type-filter span,
 .status-filter span {
   font-size: 12px;
   color: #64748b;
@@ -398,14 +521,31 @@ onMounted(loadAll)
   transition: all 0.18s ease;
 }
 
+.type-filter span b {
+  font-size: 11px;
+  margin-left: 2px;
+  font-weight: 700;
+}
+
+.type-filter span:hover,
 .status-filter span:hover {
   color: var(--mall-brand);
 }
 
+.type-filter span.active,
 .status-filter span.active {
   background: #fff1f0;
   color: var(--mall-brand);
   font-weight: 600;
+}
+
+.toolbar-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--mall-muted);
 }
 
 .login-tip {
@@ -432,8 +572,13 @@ onMounted(loadAll)
 }
 
 .coupon-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 30px rgba(255, 77, 79, 0.12);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(255, 77, 79, 0.16);
+}
+
+.coupon-card.soldout {
+  filter: saturate(0.55);
+  opacity: 0.82;
 }
 
 .coupon-card.disabled {
@@ -450,6 +595,7 @@ onMounted(loadAll)
 }
 
 .coupon-left {
+  position: relative;
   width: 138px;
   flex-shrink: 0;
   background: var(--grad-brand);
@@ -458,7 +604,65 @@ onMounted(loadAll)
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 18px 10px;
+  padding: 16px 10px;
+  overflow: hidden;
+}
+
+/* 面额区斜纹纹理 */
+.coupon-left::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.08) 0,
+    rgba(255, 255, 255, 0.08) 6px,
+    transparent 6px,
+    transparent 14px
+  );
+  pointer-events: none;
+}
+
+/* 面额区水印 */
+.coupon-left::after {
+  content: '¥';
+  position: absolute;
+  right: -14px;
+  bottom: -26px;
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+
+.coupon-card.member .coupon-left {
+  background: var(--grad-gold);
+}
+
+.coupon-card.member .coupon-left::after {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+/* 让文字内容浮于纹理 / 水印之上 */
+.coupon-left > * {
+  position: relative;
+  z-index: 1;
+}
+
+.coupon-left::before,
+.coupon-left::after {
+  z-index: 0;
+}
+
+.coupon-type {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  margin-bottom: 8px;
 }
 
 .amount {
@@ -497,8 +701,9 @@ onMounted(loadAll)
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #f6f7fb;
+  background: var(--mall-bg);
   z-index: 2;
+  box-shadow: 0 0 0 1px rgba(31, 45, 61, 0.04);
 }
 
 .notch-top {
@@ -533,22 +738,102 @@ onMounted(loadAll)
   margin-right: auto;
 }
 
+.receive-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.receive-progress-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: #ffe9e3;
+  overflow: hidden;
+}
+
+.receive-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--grad-brand);
+}
+
+.receive-progress-text {
+  font-size: 10px;
+  color: var(--mall-muted);
+  flex-shrink: 0;
+}
+
 .receive-btn {
   min-width: 92px;
+}
+
+.coupon-hint {
+  margin-top: auto;
+  font-size: 11px;
+  color: var(--mall-muted);
 }
 
 .empty-wrap {
   padding: 30px 20px;
 }
 
-@keyframes floatY {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
+/* ============ 使用说明 ============ */
+.coupon-guide {
+  margin-top: 24px;
+  padding: 20px 22px;
+  background: #fff;
+  border: 1px solid var(--mall-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.guide-step {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #fafbfd;
+  border: 1px solid var(--mall-border);
+}
+
+.guide-index {
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffb3a7;
+  line-height: 1;
+}
+
+.guide-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mall-text-strong);
+  margin-bottom: 4px;
+}
+
+.guide-desc {
+  font-size: 12px;
+  color: var(--mall-sub-text);
+  line-height: 1.7;
+}
+
+.guide-rules {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--mall-sub-text);
+  line-height: 1.7;
 }
 
 @media (max-width: 900px) {
@@ -557,14 +842,23 @@ onMounted(loadAll)
     flex-direction: column;
     align-items: flex-start;
   }
-  .hero-visual {
-    display: none;
+  .hero-side {
+    width: 100%;
+  }
+  .hero-side-card {
+    width: 100%;
   }
   .hero-main h1 {
     font-size: 24px;
   }
   .coupon-grid {
     grid-template-columns: 1fr;
+  }
+  .guide-grid {
+    grid-template-columns: 1fr;
+  }
+  .toolbar-tip {
+    margin-left: 0;
   }
 }
 </style>

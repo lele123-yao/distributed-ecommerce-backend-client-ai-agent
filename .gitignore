@@ -23,6 +23,9 @@ run.log
 uploads/
 backend/uploads/
 
+# ===== 头脑风暴可视化草稿 =====
+.superpowers/
+
 # ===== 本地基础设施（JDK / MySQL / Redis / MinIO 可执行文件与数据）=====
 .tools/
 .cache/

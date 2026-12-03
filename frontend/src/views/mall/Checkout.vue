@@ -9,11 +9,11 @@
         <p>确认收货地址与优惠券后提交订单</p>
       </div>
       <div class="hero-steps">
-        <div class="step active"><i>1</i> 收货地址</div>
+        <div class="step" :class="{ active: checkoutStep >= 1 }"><i>1</i> 确认地址</div>
         <span class="step-line"></span>
-        <div class="step active"><i>2</i> 优惠券</div>
+        <div class="step" :class="{ active: checkoutStep >= 2 }"><i>2</i> 支付方式</div>
         <span class="step-line"></span>
-        <div class="step"><i>3</i> 提交订单</div>
+        <div class="step" :class="{ active: checkoutStep >= 3 }"><i>3</i> 提交订单</div>
       </div>
     </section>
 
@@ -55,15 +55,54 @@
             <span class="block-sub">共 {{ items.length }} 件</span>
           </div>
           <div v-for="item in items" :key="item.productId" class="goods-line">
-            <div class="thumb">
-              <img v-if="item.productImage" :src="item.productImage" :alt="item.productName" />
-              <div v-else class="thumb-placeholder">{{ item.productName.slice(0, 2) }}</div>
+            <div class="checkout-thumb">
+              <img v-if="item.productImage" :src="toLandscape43(item.productImage)" :alt="item.productName" />
+              <div v-else class="checkout-thumb-placeholder">{{ item.productName.slice(0, 2) }}</div>
             </div>
             <div class="goods-meta">
               <div class="goods-name">{{ item.productName }}</div>
               <div class="goods-price">¥{{ formatMoney(item.price) }} × {{ item.quantity }}</div>
             </div>
             <div class="goods-amount">¥{{ formatMoney(item.amount) }}</div>
+          </div>
+        </div>
+
+        <div class="block mall-card">
+          <div class="block-head">
+            <span class="block-title"><i class="bar"></i>支付方式</span>
+            <span class="block-sub">演示环境，仅模拟支付流程</span>
+          </div>
+          <el-radio-group v-model="paymentMethod" class="checkout-pay-group">
+            <el-radio label="alipay" class="checkout-pay-item">
+              <div class="checkout-pay-inner">
+                <span class="checkout-pay-icon pay-alipay"><el-icon><Wallet /></el-icon></span>
+                <div class="checkout-pay-text">
+                  <b>支付宝</b>
+                  <span>推荐使用，安全快捷</span>
+                </div>
+              </div>
+            </el-radio>
+            <el-radio label="wechat" class="checkout-pay-item">
+              <div class="checkout-pay-inner">
+                <span class="checkout-pay-icon pay-wechat"><el-icon><ChatDotRound /></el-icon></span>
+                <div class="checkout-pay-text">
+                  <b>微信支付</b>
+                  <span>扫码即可完成支付</span>
+                </div>
+              </div>
+            </el-radio>
+            <el-radio label="balance" class="checkout-pay-item">
+              <div class="checkout-pay-inner">
+                <span class="checkout-pay-icon pay-balance"><el-icon><CreditCard /></el-icon></span>
+                <div class="checkout-pay-text">
+                  <b>余额支付</b>
+                  <span>使用账户余额扣款</span>
+                </div>
+              </div>
+            </el-radio>
+          </el-radio-group>
+          <div class="checkout-pay-tip">
+            <el-icon><Lock /></el-icon> 支付信息由平台加密保护，请放心支付
           </div>
         </div>
 
@@ -99,7 +138,19 @@
       <!-- 右侧吸附摘要 -->
       <aside class="checkout-aside">
         <div class="summary-card mall-card">
-          <div class="summary-title">订单摘要</div>
+          <div class="summary-title">金额明细</div>
+
+          <div v-if="selectedAddress" class="checkout-summary-addr">
+            <el-icon><Location /></el-icon>
+            <div class="checkout-summary-addr-body">
+              <div class="name">
+                {{ selectedAddress.receiver }}
+                <span>{{ selectedAddress.phone }}</span>
+              </div>
+              <div class="detail">{{ fullAddress(selectedAddress) }}</div>
+            </div>
+          </div>
+
           <div class="summary-goods">
             <span>商品件数</span>
             <span>{{ items.length }} 件</span>
@@ -108,17 +159,25 @@
             <span>商品金额</span>
             <span>¥{{ formatMoney(totalAmount) }}</span>
           </div>
+          <div class="summary-line">
+            <span>运费</span>
+            <span class="checkout-free-ship">包邮 ¥0.00</span>
+          </div>
           <div class="summary-line discount">
             <span><el-icon><Ticket /></el-icon> 优惠券抵扣</span>
             <span>-¥{{ formatMoney(discountAmount) }}</span>
           </div>
+          <div class="summary-line">
+            <span>支付方式</span>
+            <span>{{ paymentLabel }}</span>
+          </div>
           <div class="summary-divider"></div>
           <div class="summary-line final">
-            <span>应付金额</span>
-            <span class="pay-amount">¥{{ formatMoney(payAmount) }}</span>
+            <span>应付总额</span>
+            <span class="pay-amount">¥{{ formatMoney(finalPayAmount) }}</span>
           </div>
           <el-button type="danger" size="large" round class="submit-btn" :loading="submitting" @click="handleSubmit">
-            提交订单
+            提交订单 · ¥{{ formatMoney(finalPayAmount) }}
           </el-button>
           <div class="summary-note">
             <el-icon><Lock /></el-icon> 安全支付 · 演示环境模拟
@@ -170,6 +229,7 @@ import {
   saveAddress
 } from '@/api'
 import { formatMoney } from '@/utils/format'
+import { toLandscape43 } from '@/utils/image'
 
 const route = useRoute()
 const router = useRouter()
@@ -215,6 +275,28 @@ const discountAmount = computed(() => {
 })
 
 const payAmount = computed(() => Math.max(totalAmount.value - discountAmount.value, 0))
+
+// 支付方式（仅前端展示，提交仍走原有下单接口）
+const paymentMethod = ref('alipay')
+
+const paymentLabel = computed(
+  () => ({ alipay: '支付宝', wechat: '微信支付', balance: '余额支付' }[paymentMethod.value] || '未选择')
+)
+
+// 三步进度：确认地址 → 支付方式 → 提交订单
+const checkoutStep = computed(() => {
+  if (!addressId.value) return 1
+  return submitting.value ? 3 : 2
+})
+
+const selectedAddress = computed(
+  () => addresses.value.find((a) => a.id === addressId.value) || null
+)
+
+// 演示环境全场包邮，运费不计入应付金额
+const freight = computed(() => 0)
+
+const finalPayAmount = computed(() => payAmount.value + freight.value)
 
 const fullAddress = (addr) =>
   `${addr.province || ''}${addr.city || ''}${addr.district || ''}${addr.detail || ''}`
@@ -595,8 +677,8 @@ onMounted(async () => {
 .goods-line {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 0;
+  gap: 16px;
+  padding: 14px 0;
   border-bottom: 1px dashed var(--mall-border);
 }
 
@@ -604,9 +686,9 @@ onMounted(async () => {
   border-bottom: none;
 }
 
-.thumb {
-  width: 64px;
-  height: 64px;
+.checkout-thumb {
+  width: 132px;
+  aspect-ratio: 4 / 3;
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: #f7f8fa;
@@ -614,18 +696,27 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 6px 16px rgba(31, 45, 61, 0.08);
 }
 
-.thumb img {
+.checkout-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
-.thumb-placeholder {
-  font-size: 14px;
-  color: #ccd4df;
-  font-weight: 700;
+.checkout-thumb-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 1px;
+  background: var(--grad-brand);
 }
 
 .goods-meta {
@@ -721,6 +812,136 @@ onMounted(async () => {
   color: var(--mall-muted);
 }
 
+/* ============ 支付方式 ============ */
+.checkout-pay-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.checkout-pay-group :deep(.el-radio) {
+  width: 100%;
+  height: auto;
+  margin-right: 0;
+  padding: 14px;
+  align-items: flex-start;
+  border: 1.5px solid var(--mall-border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  transition: all 0.2s ease;
+}
+
+.checkout-pay-group :deep(.el-radio:hover) {
+  border-color: #ffb3a7;
+}
+
+.checkout-pay-group :deep(.el-radio.is-checked) {
+  border-color: var(--mall-brand);
+  background: #fff7f5;
+  box-shadow: 0 8px 20px rgba(255, 77, 79, 0.12);
+}
+
+.checkout-pay-group :deep(.el-radio__label) {
+  width: 100%;
+  padding-left: 8px;
+}
+
+.checkout-pay-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.checkout-pay-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.pay-alipay { background: linear-gradient(135deg, #4aa8ff, #1677ff); }
+.pay-wechat { background: linear-gradient(135deg, #4ade80, #16a34a); }
+.pay-balance { background: var(--grad-gold); }
+
+.checkout-pay-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.checkout-pay-text b {
+  font-size: 14px;
+  color: var(--mall-text-strong);
+}
+
+.checkout-pay-text span {
+  font-size: 11px;
+  color: var(--mall-muted);
+}
+
+.checkout-pay-tip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--mall-muted);
+}
+
+/* ============ 摘要中的地址 ============ */
+.checkout-summary-addr {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-sm);
+  background: #fff7f5;
+  border: 1px dashed #ffc9c2;
+  color: var(--mall-brand);
+}
+
+.checkout-summary-addr .el-icon {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.checkout-summary-addr-body {
+  min-width: 0;
+}
+
+.checkout-summary-addr-body .name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mall-text-strong);
+}
+
+.checkout-summary-addr-body .name span {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--mall-sub-text);
+}
+
+.checkout-summary-addr-body .detail {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4b5563;
+  word-break: break-all;
+}
+
+.checkout-free-ship {
+  color: #389e0d;
+  font-weight: 600;
+}
+
 .region-row {
   display: flex;
   gap: 8px;
@@ -745,6 +966,9 @@ onMounted(async () => {
   }
   .hero-steps {
     display: none;
+  }
+  .checkout-pay-group {
+    grid-template-columns: 1fr;
   }
 }
 </style>

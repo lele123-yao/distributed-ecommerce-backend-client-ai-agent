@@ -224,6 +224,10 @@ public class ShoppingAgentService {
         } catch (Exception e) {
             // 计入 Sentinel 异常统计，供异常比例熔断规则判断
             Tracer.trace(e);
+            // 打印 DashScope 上游返回的错误体，便于定位 400/403 等参数类问题
+            if (e instanceof org.springframework.web.reactive.function.client.WebClientResponseException we) {
+                log.error("DashScope 上游错误：status={}, body={}", we.getStatusCode(), we.getResponseBodyAsString());
+            }
             log.error("AI 流式对话异常，memberId={}, intent={}", memberId, intent, e);
             degradeService.recordFailure();
             // 兜底：若已有部分回答则补一句提示，否则给完整兜底话术

@@ -116,15 +116,15 @@ mall:
       base-url: /uploads
   datasource:
     master:
-      url: jdbc:mysql://127.0.0.1:3307/mall_admin?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      url: jdbc:mysql://127.0.0.1:3306/mall_admin?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       username: mall
       password: mall123456
     ds0:
-      url: jdbc:mysql://127.0.0.1:3307/mall_order_0?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      url: jdbc:mysql://127.0.0.1:3306/mall_order_0?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       username: mall
       password: mall123456
     ds1:
-      url: jdbc:mysql://127.0.0.1:3307/mall_order_1?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      url: jdbc:mysql://127.0.0.1:3306/mall_order_1?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       username: mall
       password: mall123456
   # ==================== 智能导购 AI Agent 调优项 ====================
@@ -135,7 +135,10 @@ mall:
     embedding-dimensions: 1024
     # 业务空间专属 DashScope 域名（sk-ws- Key 必须走该域名，否则报 AccessDenied.Unpurchased）
     # 控制台「业务空间管理 → API Host → DashScope」可查到，仅域名、不带 /api/v1
-    dashscope-base-url: ${MALL_AI_DASHSCOPE_BASE_URL:https://ws-3r4g777nyb2zzjj.cn-beijing.maas.aliyuncs.com}
+    # 留空 = 使用 DashScope 官方默认域名 https://dashscope.aliyuncs.com
+    # 仅当你的 Key 是「业务空间专属 Key」（sk-ws- 开头）时，才填写该空间控制台给出的 API Host
+    # 注意：本项目使用 DashScope 原生协议，不要填 /compatible-mode/v1 兼容地址
+    dashscope-base-url: ${MALL_AI_DASHSCOPE_BASE_URL:}
     top-k: 6
     recall-candidates: 12
     vector-weight: 0.6

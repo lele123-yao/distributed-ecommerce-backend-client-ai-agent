@@ -25,19 +25,45 @@
         :key="addr.id"
         class="address-card fade-up"
         :class="{ 'is-default': addr.isDefault === 1 }"
+        :title="fullAddress(addr)"
       >
+        <div class="addr-topbar">
+          <span v-if="addr.isDefault === 1" class="addr-default-tag">
+            <el-icon><StarFilled /></el-icon> 默认
+          </span>
+          <span v-else class="addr-type-tag">收货地址</span>
+          <div class="addr-icons">
+            <el-tooltip content="编辑地址" placement="top">
+              <el-button circle text size="small" @click.stop="openDialog(addr)">
+                <el-icon><Edit /></el-icon>
+              </el-button>
+            </el-tooltip>
+            <el-tooltip content="删除地址" placement="top">
+              <el-button circle text size="small" type="danger" @click.stop="handleDelete(addr)">
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </el-tooltip>
+          </div>
+        </div>
+
         <div class="card-main">
           <div class="addr-icon"><el-icon><Location /></el-icon></div>
           <div class="addr-body">
             <div class="addr-top">
               <span class="receiver">{{ addr.receiver }}</span>
               <span class="phone">{{ addr.phone }}</span>
-              <el-tag v-if="addr.isDefault === 1" size="small" effect="plain">默认地址</el-tag>
             </div>
-            <div class="addr-detail">{{ fullAddress(addr) }}</div>
+            <div class="addr-region">
+              {{ addr.province }} {{ addr.city }} {{ addr.district }}
+            </div>
+            <div class="addr-detail">{{ addr.detail }}</div>
           </div>
         </div>
+
         <div class="card-actions">
+          <span class="addr-hint">
+            <el-icon><InfoFilled /></el-icon> 下单时可选择此地址
+          </span>
           <el-button
             v-if="addr.isDefault !== 1"
             link
@@ -46,10 +72,18 @@
           >
             设为默认
           </el-button>
-          <el-button link type="primary" @click="openDialog(addr)">编辑</el-button>
-          <el-button link type="danger" @click="handleDelete(addr)">删除</el-button>
+          <span v-else class="default-hint">
+            <el-icon><CircleCheck /></el-icon> 下单默认使用
+          </span>
         </div>
       </div>
+
+      <div v-if="addresses.length" class="address-card address-add-card" @click="openDialog()">
+        <div class="add-icon"><el-icon><Plus /></el-icon></div>
+        <div class="add-title">新增收货地址</div>
+        <div class="add-sub">添加常用地址，下单更快捷</div>
+      </div>
+
       <div v-if="!loading && addresses.length === 0" class="empty-wrap">
         <el-empty description="还没有收货地址，新增一个方便下次下单吧">
           <el-button type="danger" round @click="openDialog()">新增地址</el-button>
@@ -295,8 +329,83 @@ onMounted(load)
 }
 
 .address-card.is-default {
-  border-color: #ffd3cd;
-  background: linear-gradient(180deg, #fff9f8, #fff);
+  border-color: var(--mall-brand);
+  border-width: 1.5px;
+  background: linear-gradient(180deg, #fff5f2, #fff);
+  box-shadow: 0 14px 30px rgba(255, 77, 79, 0.16);
+}
+
+.address-card.is-default::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--grad-brand);
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+/* 卡片顶部：默认标签 + 右上角操作图标 */
+.addr-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.addr-default-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--grad-brand);
+  border: 1px solid transparent;
+  box-shadow: 0 4px 10px rgba(255, 77, 79, 0.28);
+}
+
+.addr-type-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mall-sub-text);
+  background: #f4f6fb;
+  border: 1px solid var(--mall-border);
+}
+
+.addr-icons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -4px -6px 0 0;
+}
+
+.addr-icons :deep(.el-button) {
+  color: var(--mall-muted);
+}
+
+.addr-icons :deep(.el-button:hover) {
+  color: var(--mall-brand);
+  background: #fff1f0;
+}
+
+.addr-icons :deep(.el-button.el-button--danger:hover) {
+  color: var(--mall-brand);
+}
+
+.addr-region {
+  font-size: 12px;
+  color: var(--mall-muted);
+  margin-bottom: 4px;
 }
 
 .card-main {
@@ -349,10 +458,71 @@ onMounted(load)
 
 .card-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   border-top: 1px dashed var(--mall-border);
   padding-top: 10px;
+}
+
+.addr-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--mall-muted);
+}
+
+.default-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #389e0d;
+}
+
+/* 虚线新增卡片 */
+.address-add-card {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  min-height: 190px;
+  border: 1.5px dashed #d5dce7;
+  background: #fcfdff;
+  cursor: pointer;
+}
+
+.address-add-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--mall-brand);
+  background: #fffaf9;
+  box-shadow: 0 12px 26px rgba(255, 77, 79, 0.1);
+}
+
+.add-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: var(--mall-brand);
+  background: #fff1f0;
+  border: 1px dashed #ffb8b1;
+}
+
+.add-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--mall-text-strong);
+}
+
+.add-sub {
+  font-size: 12px;
+  color: var(--mall-muted);
 }
 
 .empty-wrap {

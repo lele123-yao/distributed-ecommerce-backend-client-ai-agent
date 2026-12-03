@@ -1,19 +1,19 @@
-# 苏三商城 · 智能商品导购 AI Agent
+# 商城 · 智能商品导购 AI Agent
 
 > 对话式导购 Agent，作为 `com.mall.ai` 模块内嵌进现有「苏三商城」SpringBoot 后端，复用商城用户/商品/订单服务与 SpringSecurity + JWT + Redis 登录体系，**不独立成新项目**。前端以悬浮窗组件嵌入商城用户页面。
 
 ## 一、功能特性
 
-| 能力 | 实现 |
-| --- | --- |
-| RAG 检索增强 | 文档切片 → 通义 Embedding 向量化 → PGVector 存储；混合检索（向量相似度 + BM25）召回后 RRF 重排；回答带文档来源编号溯源，降低幻觉 |
-| Function Calling | Spring AI `@Tool` 封装 6 个业务工具（查库存/价格/优惠/比价/订单/售后），大模型自主判断调用时机，对接商城原有 Service |
-| MCP 标准化对接 | MCP Server 暴露商品/活动能力（`/mcp/sse`），MCP Client 自动发现工具；新增业务服务不改 Agent 核心 |
-| SSE 流式输出 | 后端 `SseEmitter` 流式推送，前端 `fetch + ReadableStream` 打字机渲染 |
-| 多轮对话记忆 | Redis 存对话历史（按轮数截断）+ 用户预算偏好画像 + 浏览记录，TTL 过期 |
-| 降级容错 | 向量故障→纯 BM25；LLM 超时/故障→兜底话术 + 熔断；MCP 故障→直连工具；token 用量统计 + 配额预警 |
-| 权限控制 | 复用商城 SpringSecurity + JWT + Redis，JWT 鉴权，区分会员 / 管理员 |
-| 意图识别 | 输入先分类（商品推荐/库存/订单/售后/闲聊），闲聊不触发工具调用 |
+| 能力               | 实现                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| RAG 检索增强         | 文档切片 → 通义 Embedding 向量化 → PGVector 存储；混合检索（向量相似度 + BM25）召回后 RRF 重排；回答带文档来源编号溯源，降低幻觉 |
+| Function Calling | Spring AI `@Tool` 封装 6 个业务工具（查库存/价格/优惠/比价/订单/售后），大模型自主判断调用时机，对接商城原有 Service         |
+| MCP 标准化对接        | MCP Server 暴露商品/活动能力（`/mcp/sse`），MCP Client 自动发现工具；新增业务服务不改 Agent 核心                |
+| SSE 流式输出         | 后端 `SseEmitter` 流式推送，前端 `fetch + ReadableStream` 打字机渲染                              |
+| 多轮对话记忆           | Redis 存对话历史（按轮数截断）+ 用户预算偏好画像 + 浏览记录，TTL 过期                                          |
+| 降级容错             | 向量故障→纯 BM25；LLM 超时/故障→兜底话术 + 熔断；MCP 故障→直连工具；token 用量统计 + 配额预警                       |
+| 权限控制             | 复用商城 SpringSecurity + JWT + Redis，JWT 鉴权，区分会员 / 管理员                                 |
+| 意图识别             | 输入先分类（商品推荐/库存/订单/售后/闲聊），闲聊不触发工具调用                                                   |
 
 ## 二、技术栈
 
@@ -74,12 +74,12 @@ docs/智能导购AI_Agent_交付文档.md   # 简历介绍 + 架构图 + 时序�
 
 ### 4.1 前置环境
 
-| 组件 | 版本 | 说明 |
-| --- | --- | --- |
-| JDK | 21 | 与商城一致 |
-| PostgreSQL | 14+ | 需安装 PGVector 插件 |
-| Redis | 6+ | 商城已有，复用 |
-| 通义千问 API Key | - | [百炼平台](https://bailian.console.aliyun.com/) 申请 |
+| 组件           | 版本  | 说明                                             |
+| ------------ | --- | ---------------------------------------------- |
+| JDK          | 21  | 与商城一致                                          |
+| PostgreSQL   | 14+ | 需安装 PGVector 插件                                |
+| Redis        | 6+  | 商城已有，复用                                        |
+| 通义千问 API Key | -   | [百炼平台](https://bailian.console.aliyun.com/) 申请 |
 
 ### 4.2 准备向量库
 
@@ -164,35 +164,41 @@ curl -X POST http://127.0.0.1:8080/api/ai/knowledge/ingest \
 
 ## 五、API 接口
 
-| 方法 | 路径 | 权限 | 说明 |
-| --- | --- | --- | --- |
-| POST | `/api/ai/chat/stream` | 会员 | SSE 流式对话（body: `{sessionId, query}`） |
-| DELETE | `/api/ai/session/{sessionId}` | 会员 | 清空会话历史 |
-| GET | `/api/ai/profile` | 会员 | 我的对话画像 |
-| GET | `/api/ai/usage/me` | 会员 | 我的今日 token 用量与剩余配额 |
-| POST | `/api/ai/knowledge/ingest` | admin | 知识库文档入库 |
-| DELETE | `/api/ai/knowledge/{docCode}` | admin | 按来源删除知识切片 |
-| POST | `/api/ai/knowledge/sync-product/{productId}` | admin | 同步单商品向量化 |
-| GET | `/api/ai/usage/global` | admin | 全局今日 token 用量（监控） |
+| 方法     | 路径                                           | 权限    | 说明                                   |
+| ------ | -------------------------------------------- | ----- | ------------------------------------ |
+| POST   | `/api/ai/chat/stream`                        | 会员    | SSE 流式对话（body: `{sessionId, query}`） |
+| DELETE | `/api/ai/session/{sessionId}`                | 会员    | 清空会话历史                               |
+| GET    | `/api/ai/profile`                            | 会员    | 我的对话画像                               |
+| GET    | `/api/ai/usage/me`                           | 会员    | 我的今日 token 用量与剩余配额                   |
+| POST   | `/api/ai/knowledge/ingest`                   | admin | 知识库文档入库                              |
+| DELETE | `/api/ai/knowledge/{docCode}`                | admin | 按来源删除知识切片                            |
+| POST   | `/api/ai/knowledge/sync-product/{productId}` | admin | 同步单商品向量化                             |
+| GET    | `/api/ai/usage/global`                       | admin | 全局今日 token 用量（监控）                    |
 
 ## 六、核心设计说明
 
 ### 6.1 为什么排除 PgVectorStore 自动配置？
+
 商城主数据源是 MySQL（运营库 + ShardingSphere 订单分库）。PGVector starter 的自动配置会取主 DataSource，若不排除会连 MySQL 导致启动失败。因此 `MallApplication` 排除 `PgVectorStoreAutoConfiguration`，由 `PgVectorConfig` 手动声明独立 PG 数据源 + `JdbcTemplate`，再 `PgVectorStore.builder(jdbcTemplate, embeddingModel)` 构建，与业务库完全隔离。
 
 ### 6.2 混合检索与降级
+
 `HybridRetrievalService.retrieve()` 并行两路召回：向量（PGVector HNSW 余弦）+ BM25（PG `tsvector` + `ts_rank_cd`），各自 Top12，RRF 融合重排取 Top6。向量路抛异常 → 自动纯 BM25；BM25 也异常 → 返回空，Agent 走兜底。
 
 ### 6.3 工具调用防越权
+
 `MallTools` 不加 `@Component`，由 `ShoppingAgentService` 每次请求 `new MallTools(memberId, ...)` 实例化，memberId 通过构造器注入，不出现在 `@Tool` 方法签名里，大模型无法伪造他人 ID 查单。
 
 ### 6.4 MCP 解耦
+
 `MallMcpTools` 的公开能力由 `McpServerConfig` 注册为 `ToolCallbackProvider`，starter 自动暴露到 `/mcp/sse`；`McpClientToolsProvider` 用 `ObjectProvider` 获取 Client 发现的工具，连接失败返回空（降级直连）。新增业务服务：加一个 `@Tool` 组件 → 注册 `ToolCallbackProvider` Bean → Client 自动发现，Agent 核心不改。
 
 ### 6.5 SSE 为什么用 fetch 不用 EventSource
+
 原生 EventSource 不支持自定义请求头，无法携带 JWT。前端用 `fetch` POST + `ReadableStream` 手动解析 SSE 帧，携带 `Authorization` 头，复用商城 `JwtAuthFilter`，无需为 SSE 改鉴权链路。
 
 ### 6.6 全链路降级
+
 - 检索：向量 → 纯 BM25 → 空
 - LLM：超时/异常 → 按意图兜底话术；连续失败 5 次触发熔断 30s
 - MCP：不可用 → 直连 `@Tool`

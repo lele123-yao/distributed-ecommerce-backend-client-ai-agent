@@ -47,9 +47,9 @@
 
         <div class="order-body">
           <div class="order-goods">
-            <div class="thumb">
-              <img v-if="order.productImage" :src="order.productImage" :alt="order.productName" />
-              <div v-else class="thumb-placeholder">{{ (order.productName || '商品').slice(0, 2) }}</div>
+            <div class="orders-thumb">
+              <img v-if="order.productImage" :src="toLandscape43(order.productImage)" :alt="order.productName" />
+              <div v-else class="orders-thumb-placeholder">{{ (order.productName || '商品').slice(0, 2) }}</div>
             </div>
             <div class="goods-meta">
               <div class="goods-name" @click="router.push(`/mall/product/${order.productId}`)">
@@ -85,22 +85,29 @@
         </div>
 
         <div class="order-foot">
-          <template v-if="order.status === 0">
-            <el-button size="small" round @click="handleCancel(order)">取消订单</el-button>
-            <el-button size="small" type="danger" round @click="handlePay(order)">立即支付</el-button>
-          </template>
-          <template v-else-if="order.status === 1">
-            <span class="wait-ship"><el-icon><Van /></el-icon> 商家正在备货，等待发货</span>
-          </template>
-          <template v-else-if="order.status === 4">
-            <el-button size="small" type="danger" round @click="handleConfirm(order)">确认收货</el-button>
-          </template>
-          <template v-else-if="order.status === 3">
-            <span class="finished">交易已完成，感谢您的购买</span>
-          </template>
-          <template v-else>
-            <span class="finished">订单已关闭</span>
-          </template>
+          <div class="order-foot-summary">
+            <span>共 {{ order.quantity || 0 }} 件商品</span>
+            <span>合计 <b>¥{{ formatMoney(order.payAmount) }}</b></span>
+          </div>
+          <div class="order-foot-actions">
+            <el-button size="small" round @click="handleDetail(order)">查看详情</el-button>
+            <template v-if="order.status === 0">
+              <el-button size="small" round @click="handleCancel(order)">取消订单</el-button>
+              <el-button size="small" type="danger" round @click="handlePay(order)">立即支付</el-button>
+            </template>
+            <template v-else-if="order.status === 1">
+              <span class="wait-ship"><el-icon><Van /></el-icon> 商家正在备货，等待发货</span>
+            </template>
+            <template v-else-if="order.status === 4">
+              <el-button size="small" type="danger" round @click="handleConfirm(order)">确认收货</el-button>
+            </template>
+            <template v-else-if="order.status === 3">
+              <span class="finished">交易已完成，感谢您的购买</span>
+            </template>
+            <template v-else>
+              <span class="finished">订单已关闭</span>
+            </template>
+          </div>
         </div>
       </div>
 
@@ -130,6 +137,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { cancelMyOrder, confirmMyOrder, getMyOrderPage, payMyOrder } from '@/api'
 import { formatDateTime, formatMoney, ORDER_STATUS } from '@/utils/format'
+import { toLandscape43 } from '@/utils/image'
 
 const router = useRouter()
 
@@ -165,6 +173,11 @@ const handleTabChange = () => {
 const handlePageChange = (page) => {
   pageNum.value = page
   load()
+}
+
+const handleDetail = () => {
+  // 订单详情页暂未开放，演示环境仅提示
+  ElMessage.info('演示功能')
 }
 
 const handlePay = async (order) => {
@@ -368,13 +381,13 @@ onMounted(load)
 
 .order-goods {
   display: flex;
-  align-items: center;
-  gap: 14px;
+  align-items: flex-start;
+  gap: 16px;
 }
 
-.thumb {
-  width: 72px;
-  height: 72px;
+.orders-thumb {
+  width: 140px;
+  aspect-ratio: 4 / 3;
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: #f7f8fa;
@@ -382,18 +395,27 @@ onMounted(load)
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 6px 16px rgba(31, 45, 61, 0.08);
 }
 
-.thumb img {
+.orders-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
-.thumb-placeholder {
-  font-size: 15px;
-  color: #ccd4df;
-  font-weight: 700;
+.orders-thumb-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 1px;
+  background: var(--grad-brand);
 }
 
 .goods-meta {
@@ -474,12 +496,35 @@ onMounted(load)
 
 .order-foot {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   padding: 12px 20px 16px;
   border-top: 1px dashed var(--mall-border);
   margin: 0 20px 0 24px;
+}
+
+.order-foot-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--mall-muted);
+}
+
+.order-foot-summary b {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--mall-brand);
+}
+
+.order-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .wait-ship,

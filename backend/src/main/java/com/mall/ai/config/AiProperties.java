@@ -15,7 +15,7 @@ public class AiProperties {
     private boolean enabled = true;
 
     /** 对话模型（通义千问） */
-    private String chatModel = "qwen-plus";
+    private String chatModel = "qwen3.7-plus";
 
     /** Embedding 模型 */
     private String embeddingModel = "text-embedding-v3";

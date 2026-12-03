@@ -132,6 +132,7 @@ const loadKeyState = () => {
 
 const openKeyDialog = () => {
   if (!ensureLogin()) return
+  open.value = false
   keyInput.value = ''
   keyDialog.value = true
   loadKeyState()
@@ -337,7 +338,7 @@ const clearSession = async () => {
   position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 9999;
+  z-index: 1999;
 }
 
 .ai-fab {
