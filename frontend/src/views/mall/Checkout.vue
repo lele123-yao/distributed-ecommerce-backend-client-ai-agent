@@ -387,10 +387,15 @@ const handleSaveAddress = async () => {
     ElMessage.warning('请填写收货人、手机号与详细地址')
     return
   }
+  const previousAddressIds = new Set(addresses.value.map((addr) => addr.id))
   await saveAddress({ ...addressForm })
   ElMessage.success('地址已保存')
   addressVisible.value = false
   await loadAddresses()
+  const savedAddress = addresses.value.find((addr) => !previousAddressIds.has(addr.id))
+  if (savedAddress) {
+    addressId.value = savedAddress.id
+  }
 }
 
 const handleSubmit = async () => {

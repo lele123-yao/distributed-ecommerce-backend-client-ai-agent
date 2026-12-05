@@ -88,14 +88,21 @@
           </div>
         </div>
 
-        <h2>{{ mode === 'member' ? '欢迎选购' : '欢迎回来' }}</h2>
+        <h2>{{ mode === 'member' ? (isRegister ? '创建账号' : '欢迎选购') : '欢迎回来' }}</h2>
         <p class="form-sub">
-          {{ mode === 'member' ? '请使用会员账号登录 AI 商城' : '请使用运营账号登录管理后台' }}
+          {{ mode === 'member' ? (isRegister ? '填写账号信息，注册成功后自动登录' : '请使用会员账号登录 AI 商城') : '请使用运营账号登录管理后台' }}
         </p>
 
-        <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="handleLogin">
+        <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="handleSubmit">
           <el-form-item prop="username">
             <el-input v-model="form.username" placeholder="请输入账号" clearable>
+              <template #prefix>
+                <el-icon><User /></el-icon>
+              </template>
+            </el-input>
+          </el-form-item>
+          <el-form-item v-if="isRegister" prop="nickname">
+            <el-input v-model="form.nickname" placeholder="请输入昵称" maxlength="20" clearable>
               <template #prefix>
                 <el-icon><User /></el-icon>
               </template>
@@ -114,7 +121,7 @@
               </template>
             </el-input>
           </el-form-item>
-          <el-form-item>
+          <el-form-item v-if="!isRegister">
             <div class="form-options">
               <el-checkbox v-model="remember">记住账号</el-checkbox>
               <div class="option-right">
@@ -132,13 +139,20 @@
             class="login-btn"
             :class="{ 'is-member': mode === 'member' }"
             :loading="loading"
-            @click="handleLogin"
+            @click="handleSubmit"
           >
-            {{ mode === 'member' ? '登录商城' : '登 录' }}
+            {{ isRegister ? '注册并登录' : (mode === 'member' ? '登录商城' : '登 录') }}
           </el-button>
         </el-form>
 
-        <div class="demo-tip">
+        <div v-if="mode === 'member'" class="register-switch">
+          <span>{{ isRegister ? '已有账号？' : '还没有账号？' }}</span>
+          <el-button link type="danger" @click="toggleRegister">
+            {{ isRegister ? '返回登录' : '立即注册' }}
+          </el-button>
+        </div>
+
+        <div v-if="!isRegister" class="demo-tip">
           <div class="demo-title">
             <el-icon><MagicStick /></el-icon>
             演示账号
@@ -178,16 +192,19 @@ const userStore = useUserStore()
 const formRef = ref()
 const loading = ref(false)
 const remember = ref(true)
+const isRegister = ref(false)
 // 登录模式：admin 运营后台 / member 会员商城
 const mode = ref(route.query.mode === 'member' ? 'member' : 'admin')
 
 const form = reactive({
   username: localStorage.getItem('mall_username') || 'admin',
-  password: ''
+  password: '',
+  nickname: ''
 })
 
 const rules = {
   username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, max: 20, message: '密码长度为 6-20 位', trigger: 'blur' }
@@ -197,8 +214,19 @@ const rules = {
 const switchMode = (target) => {
   if (mode.value === target) return
   mode.value = target
+  isRegister.value = false
   form.username = target === 'member' ? 'm1001' : 'admin'
   form.password = '123456'
+  form.nickname = ''
+  formRef.value?.clearValidate()
+}
+
+const toggleRegister = () => {
+  isRegister.value = !isRegister.value
+  form.username = ''
+  form.password = ''
+  form.nickname = ''
+  formRef.value?.clearValidate()
 }
 
 onMounted(() => {
@@ -220,18 +248,22 @@ const handleForgot = () => {
   ElMessage.info('演示功能')
 }
 
-const handleLogin = async () => {
+const handleSubmit = async () => {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   loading.value = true
   try {
     const isMember = mode.value === 'member'
-    const data = isMember ? await userStore.loginMember(form) : await userStore.login(form)
+    const data = isMember
+      ? await (isRegister.value ? userStore.registerMember(form) : userStore.loginMember(form))
+      : await userStore.login(form)
     if (remember.value && !isMember) {
       localStorage.setItem('mall_username', form.username)
     }
     ElMessage.success(
-      `登录成功${data.loginLocation ? '，当前 IP 属地：' + data.loginLocation : ''}`
+      isRegister.value
+        ? '注册成功，已自动登录'
+        : `登录成功${data.loginLocation ? '，当前 IP 属地：' + data.loginLocation : ''}`
     )
     const defaultPath = isMember ? '/mall/home' : '/dashboard'
     const redirect = route.query.redirect ? decodeURIComponent(route.query.redirect) : defaultPath
@@ -635,6 +667,15 @@ const handleLogin = async () => {
 
 .login-btn.is-member:hover {
   box-shadow: 0 10px 24px rgba(255, 77, 79, 0.32);
+}
+
+.register-switch {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 13px;
+  color: #7a8798;
 }
 
 .demo-tip {

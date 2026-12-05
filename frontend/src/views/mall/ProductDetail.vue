@@ -335,8 +335,13 @@ const handleFavorite = () => {
   ElMessage.success(favorited.value ? '已加入收藏' : '已取消收藏')
 }
 
-const handleShare = () => {
-  ElMessage.info('演示功能')
+const handleShare = async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    ElMessage.success('商品链接已复制，可粘贴分享')
+  } catch (e) {
+    ElMessage.warning('复制失败，请手动复制浏览器地址')
+  }
 }
 
 onMounted(() => {

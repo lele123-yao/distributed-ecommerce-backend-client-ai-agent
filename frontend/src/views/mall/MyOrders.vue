@@ -128,6 +128,33 @@
         @current-change="handlePageChange"
       />
     </div>
+
+    <el-dialog v-model="detailVisible" title="订单详情" width="560px">
+      <div v-loading="detailLoading">
+        <el-descriptions v-if="detail" :column="1" border>
+          <el-descriptions-item label="订单号">{{ detail.orderNo }}</el-descriptions-item>
+          <el-descriptions-item label="订单状态">
+            <el-tag :type="statusInfo(detail.status).type" size="small">
+              {{ statusInfo(detail.status).label }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="商品">
+            {{ detail.productName }} × {{ detail.quantity }}
+          </el-descriptions-item>
+          <el-descriptions-item label="实付金额">¥{{ formatMoney(detail.payAmount) }}</el-descriptions-item>
+          <el-descriptions-item label="收货人">{{ detail.receiver }} {{ detail.phone }}</el-descriptions-item>
+          <el-descriptions-item label="收货地址">{{ detail.address }}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.trackingNo" label="物流单号">
+            {{ detail.trackingNo }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="detail.remark" label="订单备注">{{ detail.remark }}</el-descriptions-item>
+          <el-descriptions-item label="下单时间">{{ formatDateTime(detail.createTime) }}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.payTime" label="支付时间">
+            {{ formatDateTime(detail.payTime) }}
+          </el-descriptions-item>
+        </el-descriptions>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -135,7 +162,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { cancelMyOrder, confirmMyOrder, getMyOrderPage, payMyOrder } from '@/api'
+import { cancelMyOrder, confirmMyOrder, getMyOrderDetail, getMyOrderPage, payMyOrder } from '@/api'
 import { formatDateTime, formatMoney, ORDER_STATUS } from '@/utils/format'
 import { toLandscape43 } from '@/utils/image'
 
@@ -147,6 +174,9 @@ const pageNum = ref(1)
 const pageSize = 5
 const total = ref(0)
 const loading = ref(false)
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detail = ref(null)
 
 const statusInfo = (value) => ORDER_STATUS[value] || { label: '未知', type: 'info' }
 
@@ -175,9 +205,16 @@ const handlePageChange = (page) => {
   load()
 }
 
-const handleDetail = () => {
-  // 订单详情页暂未开放，演示环境仅提示
-  ElMessage.info('演示功能')
+const handleDetail = async (order) => {
+  detail.value = order
+  detailVisible.value = true
+  detailLoading.value = true
+  try {
+    const res = await getMyOrderDetail(order.id)
+    detail.value = res.data || order
+  } finally {
+    detailLoading.value = false
+  }
 }
 
 const handlePay = async (order) => {

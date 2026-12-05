@@ -141,7 +141,7 @@ router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('mall_token')
   const user = JSON.parse(localStorage.getItem('mall_user') || 'null')
   const userType = user?.userType || 'admin'
-  const isMall = to.path.startsWith('/mall')
+  const isMall = to.path.startsWith('/mall') || (to.path === '/login' && to.query.mode === 'member')
 
   document.title = to.meta?.title
     ? `${to.meta.title} · ${isMall ? 'AI 商城' : 'AI 商城运营后台'}`
