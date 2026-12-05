@@ -64,7 +64,8 @@ function handleUnauthorized(msg) {
       redirecting = false
       const current = window.location.hash.replace('#', '') || '/'
       if (current !== '/login') {
-        window.location.href = `/#/login?redirect=${encodeURIComponent(current)}`
+        const memberMode = current.startsWith('/mall') ? '&mode=member' : ''
+        window.location.href = `/#/login?redirect=${encodeURIComponent(current)}${memberMode}`
       }
     })
     .catch(() => {

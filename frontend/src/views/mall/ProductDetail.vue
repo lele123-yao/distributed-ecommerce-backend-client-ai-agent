@@ -336,11 +336,28 @@ const handleFavorite = () => {
 }
 
 const handleShare = async () => {
+  const url = window.location.href
   try {
-    await navigator.clipboard.writeText(window.location.href)
+    await navigator.clipboard.writeText(url)
     ElMessage.success('商品链接已复制，可粘贴分享')
   } catch (e) {
-    ElMessage.warning('复制失败，请手动复制浏览器地址')
+    const textarea = document.createElement('textarea')
+    textarea.value = url
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    let copied = false
+    try {
+      copied = document.execCommand('copy')
+    } finally {
+      textarea.remove()
+    }
+    if (copied) {
+      ElMessage.success('商品链接已复制，可粘贴分享')
+    } else {
+      ElMessage.warning('复制失败，请手动复制浏览器地址')
+    }
   }
 }
 
