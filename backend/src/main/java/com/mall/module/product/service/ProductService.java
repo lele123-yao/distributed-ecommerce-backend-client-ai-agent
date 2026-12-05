@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,13 +32,15 @@ public class ProductService {
 
     public PageResult<Product> page(long pageNum, long pageSize, String name, Long categoryId,
                                     Long brandId, Integer status) {
-        Page<Product> page = productMapper.selectPage(new Page<>(pageNum, pageSize),
-                new LambdaQueryWrapper<Product>()
-                        .like(StringUtils.hasText(name), Product::getName, name)
-                        .eq(categoryId != null, Product::getCategoryId, categoryId)
-                        .eq(brandId != null, Product::getBrandId, brandId)
-                        .eq(status != null, Product::getStatus, status)
-                        .orderByDesc(Product::getId));
+        LambdaQueryWrapper<Product> query = new LambdaQueryWrapper<Product>()
+                .like(StringUtils.hasText(name), Product::getName, name)
+                .eq(brandId != null, Product::getBrandId, brandId)
+                .eq(status != null, Product::getStatus, status)
+                .orderByDesc(Product::getId);
+        if (categoryId != null) {
+            query.in(Product::getCategoryId, resolveCategoryIds(categoryId));
+        }
+        Page<Product> page = productMapper.selectPage(new Page<>(pageNum, pageSize), query);
         fillNames(page.getRecords());
         return PageResult.of(page.getRecords(), page.getTotal(), pageNum, pageSize);
     }
@@ -112,6 +115,44 @@ public class ProductService {
         target.put(category.getId(), category.getName());
         if (category.getChildren() != null) {
             category.getChildren().forEach(child -> collectCategory(child, target));
+        }
+    }
+
+    /**
+     * 选择父分类时同时查询其全部后代分类，避免一级分类下无直接商品时误显示为空。
+     */
+    private List<Long> resolveCategoryIds(Long categoryId) {
+        List<Long> ids = new ArrayList<>();
+        for (ProductCategory root : categoryService.loadTree()) {
+            if (collectMatchingCategoryIds(root, categoryId, ids)) {
+                break;
+            }
+        }
+        if (ids.isEmpty()) {
+            ids.add(categoryId);
+        }
+        return ids;
+    }
+
+    private boolean collectMatchingCategoryIds(ProductCategory category, Long targetId, List<Long> ids) {
+        if (targetId.equals(category.getId())) {
+            collectCategoryIds(category, ids);
+            return true;
+        }
+        if (category.getChildren() != null) {
+            for (ProductCategory child : category.getChildren()) {
+                if (collectMatchingCategoryIds(child, targetId, ids)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void collectCategoryIds(ProductCategory category, List<Long> ids) {
+        ids.add(category.getId());
+        if (category.getChildren() != null) {
+            category.getChildren().forEach(child -> collectCategoryIds(child, ids));
         }
     }
 
