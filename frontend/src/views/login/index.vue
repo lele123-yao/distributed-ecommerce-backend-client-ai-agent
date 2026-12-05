@@ -214,6 +214,7 @@ const rules = {
 const switchMode = (target) => {
   if (mode.value === target) return
   mode.value = target
+  router.replace({ query: { ...route.query, mode: target } })
   isRegister.value = false
   form.username = target === 'member' ? 'm1001' : 'admin'
   form.password = '123456'
